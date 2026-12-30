@@ -20,6 +20,7 @@ Open `index.html` in a modern browser.
 
 - Move: `A` / `D` or the left / right arrow keys
 - Jump: `W`, up arrow, space, or click / tap the game
+- Mouse / touch: drag left or right to walk; click / tap a nearby bell to strike it
 - Drop through glass ledges: `S` or down arrow
 - Re-strike a nearby collected bell: `E`
 - Pause / resume: `Esc` or `P`

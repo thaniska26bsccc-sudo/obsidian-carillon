@@ -11,7 +11,11 @@
   const spotlightCtx = spotlightCanvas.getContext("2d");
   const GRAVITY = 1550;
   const MOVE_SPEED = 285;
+  const MOVE_ACCELERATION = 2200;
+  const MOVE_DECELERATION = 2600;
   const JUMP_SPEED = 610;
+  const JUMP_BUFFER_DURATION = 0.14;
+  const COYOTE_DURATION = 0.1;
   const fragileWarningDuration = 1.1;
   const bellStrikePoints = 100;
   const chordPoints = 500;
@@ -104,7 +108,7 @@
     {
       title: "Walk the quarry",
       lines: [
-        "Hold A / D or the left and right arrow keys to walk.",
+        "Hold A / D, arrow keys, or drag left/right to walk.",
         "The obsidian floor is a safe route beneath every ledge."
       ]
     },
@@ -112,14 +116,14 @@
       title: "Jump between ledges",
       lines: [
         "Press W, Up, or Space to jump onto the low glass ledges.",
-        "Click or tap the game to jump; S / Down drops through a ledge."
+        "Click/tap to jump; S / Down drops through a ledge."
       ]
     },
     {
       title: "Strike the bells",
       lines: [
         "Walk into a bell to collect and ring it the first time.",
-        "Press the E key near a collected bell to strike it again."
+        "Press E or click a nearby bell to strike it again."
       ]
     },
     {
@@ -159,11 +163,21 @@
     facing: 1,
     animation: "idle",
     animationTime: 0,
+    jumpBufferTimer: 0,
+    coyoteTimer: 0,
     dropThroughTimer: 0,
     groundedPlatform: null
   };
 
   const keys = new Set();
+  const pointerControl = {
+  active: false,
+  pointerId: null,
+  startX: 0,
+  startY: 0,
+  targetX: null,
+  moved: false
+  };
   const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
   let audioContext = null;
   const particles = Array.from({ length: 56 }, (_, index) => ({
@@ -242,9 +256,7 @@
 
   function resetGame() {
     configureLevel();
-    keys.clear();
-    jumpRequested = false;
-    dropRequested = false;
+    clearInputState();
     score = 0;
     retryCount = 0;
     currentPitch = "--";
@@ -256,6 +268,8 @@
     player.facing = 1;
     player.animation = "idle";
     player.animationTime = 0;
+    player.jumpBufferTimer = 0;
+    player.coyoteTimer = 0;
     player.dropThroughTimer = 0;
     player.groundedPlatform = platforms[0];
     for (const platform of platforms) {
@@ -284,6 +298,17 @@
     }
     message = "";
     messageTimer = 0;
+  }
+
+  function clearInputState() {
+    keys.clear();
+    pointerControl.active = false;
+    pointerControl.pointerId = null;
+    pointerControl.targetX = null;
+    pointerControl.moved = false;
+    jumpRequested = false;
+    dropRequested = false;
+    player.vx = 0;
   }
 
   function startGame(isRetry) {
@@ -397,6 +422,7 @@
 
   function respawnPlayer(reason) {
     retryCount += 1;
+    clearInputState();
     player.x = 62;
     player.y = 426;
     player.vx = 0;
@@ -405,10 +431,10 @@
     player.facing = 1;
     player.animation = "idle";
     player.animationTime = 0;
+    player.jumpBufferTimer = 0;
+    player.coyoteTimer = 0;
     player.dropThroughTimer = 0;
     player.groundedPlatform = platforms[0];
-    jumpRequested = false;
-    dropRequested = false;
     message = reason;
     messageTimer = 2.2;
   }
@@ -431,11 +457,11 @@
 
   function onKeyDown(event) {
     const key = event.key.toLowerCase();
-    if (["arrowleft", "arrowright", "arrowup", "arrowdown", " "].includes(key)) {
+    if (["arrowleft", "arrowright", "arrowup", "arrowdown", " ", "w", "a", "s", "d"].includes(key)) {
       event.preventDefault();
     }
 
-    if (key === "r") {
+    if (key === "r" && !event.repeat) {
       startGame(state === "playing" || state === "paused" || state === "lost");
       return;
     }
@@ -462,9 +488,11 @@
       if (key === "enter" || key === " ") startGame(true);
       return;
     }
-    if (key === "escape" || key === "p") {
-      if (state === "playing") state = "paused";
-      else if (state === "paused") state = "playing";
+    if ((key === "escape" || key === "p") && !event.repeat) {
+      if (state === "playing") {
+        clearInputState();
+        state = "paused";
+      } else if (state === "paused") state = "playing";
       return;
     }
     if (state === "title" && (key === "enter" || key === " ")) {
@@ -476,7 +504,9 @@
       return;
     }
 
-    keys.add(key);
+    if (state === "playing" && ["arrowleft", "arrowright", "a", "d"].includes(key)) {
+      keys.add(key);
+    }
     if (["arrowdown", "s"].includes(key) && !event.repeat && state === "playing" &&
       player.grounded && player.groundedPlatform && player.groundedPlatform.dropThrough) {
       dropRequested = true;
@@ -505,15 +535,35 @@
     updateFragilePlatforms(dt);
     player.dropThroughTimer = Math.max(0, player.dropThroughTimer - dt);
 
-    const movingLeft = keys.has("arrowleft") || keys.has("a");
-    const movingRight = keys.has("arrowright") || keys.has("d");
-    player.vx = (Number(movingRight) - Number(movingLeft)) * MOVE_SPEED;
-    if (player.vx !== 0) player.facing = Math.sign(player.vx);
+    const keyboardDirection =
+      Number(keys.has("arrowright") || keys.has("d")) -
+      Number(keys.has("arrowleft") || keys.has("a"));
+    const pointerDelta = pointerControl.targetX === null
+      ? 0
+      : pointerControl.targetX - (player.x + player.width / 2);
+    const pointerDirection = pointerControl.active && pointerControl.moved &&
+      Math.abs(pointerDelta) > 12
+      ? Math.sign(pointerDelta)
+      : 0;
+    const direction = keyboardDirection || pointerDirection;
+    const targetVelocity = direction * MOVE_SPEED;
+    const velocityDelta = targetVelocity - player.vx;
+    const velocityRate = direction === 0 ? MOVE_DECELERATION : MOVE_ACCELERATION;
+    player.vx += Math.sign(velocityDelta) *
+      Math.min(Math.abs(velocityDelta), velocityRate * dt);
+    if (direction !== 0) player.facing = direction;
 
-    if (jumpRequested && player.grounded) {
+    if (jumpRequested) player.jumpBufferTimer = JUMP_BUFFER_DURATION;
+    else player.jumpBufferTimer = Math.max(0, player.jumpBufferTimer - dt);
+    if (player.grounded) player.coyoteTimer = COYOTE_DURATION;
+    else player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+
+    if (player.jumpBufferTimer > 0 && (player.grounded || player.coyoteTimer > 0)) {
       player.vy = -JUMP_SPEED;
       player.grounded = false;
       player.groundedPlatform = null;
+      player.jumpBufferTimer = 0;
+      player.coyoteTimer = 0;
     }
     jumpRequested = false;
     if (dropRequested && player.grounded) {
@@ -1881,7 +1931,7 @@
     ctx.fillStyle = "rgba(231, 220, 196, 0.76)";
     ctx.font = "10px 'DM Mono', monospace";
     ctx.fillText("KEYBOARD  ← / → CHANGE LESSON · ENTER / SPACE NEXT · ESC SKIP", WIDTH / 2, 345);
-    ctx.fillText("MOUSE  CLICK BACK / NEXT · CLICK OR TAP THE GAME TO JUMP", WIDTH / 2, 367);
+    ctx.fillText("MOUSE  CLICK BACK / NEXT · DRAG TO WALK · CLICK OR TAP TO JUMP", WIDTH / 2, 367);
 
     drawTutorialButton(tutorialBackButton, "←  BACK", tutorialStep > 0, false);
     drawTutorialButton(
@@ -1922,6 +1972,29 @@
       x: (event.clientX - bounds.left) * WIDTH / bounds.width,
       y: (event.clientY - bounds.top) * HEIGHT / bounds.height
     };
+  }
+
+  function tryPointerBellInteraction(x, y) {
+    let nearestBell = null;
+    let nearestDistance = Infinity;
+    const playerCenterX = player.x + player.width / 2;
+    const playerCenterY = player.y + player.height / 2;
+    for (const bell of bells) {
+      const bob = Math.sin(elapsed * 2.7 + bell.x) * 3;
+      const pointerDistance = Math.hypot(x - bell.x, y - (bell.y + bob));
+      const playerDistance = Math.hypot(
+        playerCenterX - bell.x,
+        playerCenterY - (bell.y + bob)
+      );
+      if (pointerDistance <= 24 && playerDistance <= 58 && pointerDistance < nearestDistance) {
+        nearestBell = bell;
+        nearestDistance = pointerDistance;
+      }
+    }
+    if (!nearestBell) return false;
+    if (!nearestBell.collected) nearestBell.collected = true;
+    strikeBell(nearestBell);
+    return true;
   }
 
   function containsPoint(rect, x, y) {
@@ -1999,6 +2072,7 @@
   }
 
   canvas.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
     event.preventDefault();
     canvas.focus();
     if (state === "tutorial") {
@@ -2013,18 +2087,50 @@
     } else if (state === "title") {
       startTutorial();
     } else if (state === "playing") {
+      pointerControl.active = true;
+      pointerControl.pointerId = event.pointerId;
+      pointerControl.startX = x;
+      pointerControl.startY = y;
+      pointerControl.targetX = null;
+      pointerControl.moved = false;
+      if (canvas.setPointerCapture) canvas.setPointerCapture(event.pointerId);
+    }
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (!pointerControl.active || event.pointerId !== pointerControl.pointerId) return;
+    const { x, y } = canvasPointerPosition(event);
+    if (!pointerControl.moved &&
+      Math.hypot(x - pointerControl.startX, y - pointerControl.startY) >= 12) {
+      pointerControl.moved = true;
+    }
+    if (pointerControl.moved) pointerControl.targetX = x;
+  });
+  canvas.addEventListener("pointerup", (event) => {
+    if (!pointerControl.active || event.pointerId !== pointerControl.pointerId) return;
+    const { x, y } = canvasPointerPosition(event);
+    const wasDragged = pointerControl.moved;
+    pointerControl.active = false;
+    pointerControl.pointerId = null;
+    pointerControl.targetX = null;
+    pointerControl.moved = false;
+    if (!wasDragged && state === "playing" && !tryPointerBellInteraction(x, y)) {
       requestJump();
     }
   });
+  canvas.addEventListener("pointercancel", () => {
+    pointerControl.active = false;
+    pointerControl.pointerId = null;
+    pointerControl.targetX = null;
+    pointerControl.moved = false;
+  });
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
-  window.addEventListener("blur", () => {
-    keys.clear();
-    jumpRequested = false;
-    dropRequested = false;
-  });
+  window.addEventListener("blur", clearInputState);
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden && state === "playing") state = "paused";
+    if (document.hidden && state === "playing") {
+      clearInputState();
+      state = "paused";
+    }
     lastFrame = 0;
   });
 
