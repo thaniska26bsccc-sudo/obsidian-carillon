@@ -49,7 +49,7 @@
         { x: 530, y: 290, width: 90, type: "fragile", material: "deep-glass", dropThrough: true, fragile: true },
         { x: 635, y: 345, width: 110, type: "fragile", material: "deep-glass", dropThrough: true, fragile: true },
         { x: 635, y: 405, width: 110, type: "walkway", material: "volcanic-glass", dropThrough: true },
-        { x: 755, y: 430, width: 75, type: "fragile", material: "deep-glass", dropThrough: true, fragile: true },
+        { x: 745, y: 430, width: 105, type: "walkway", material: "volcanic-glass" },
         { x: 790, y: 405, width: 45, type: "elevated", material: "volcanic-glass", dropThrough: true },
         { x: 850, y: 430, width: 110, type: "landing", material: "obsidian-glass", dropThrough: true }
       ],
@@ -281,11 +281,7 @@
     player.coyoteTimer = 0;
     player.dropThroughTimer = 0;
     player.groundedPlatform = platforms[0];
-    for (const platform of platforms) {
-      if (!platform.fragile) continue;
-      platform.state = "intact";
-      platform.crackTimer = 0;
-    }
+    restoreFragilePlatforms();
     bells = bellSpots.map((bell) => ({
       ...bell,
       collected: false,
@@ -307,6 +303,14 @@
     }
     message = "";
     messageTimer = 0;
+  }
+
+  function restoreFragilePlatforms() {
+    for (const platform of platforms) {
+      if (!platform.fragile) continue;
+      platform.state = "intact";
+      platform.crackTimer = 0;
+    }
   }
 
   function clearInputState() {
@@ -462,6 +466,7 @@
     player.coyoteTimer = 0;
     player.dropThroughTimer = 0;
     player.groundedPlatform = platforms[0];
+    restoreFragilePlatforms();
     message = reason;
     messageTimer = 2.2;
   }
@@ -2129,15 +2134,15 @@
 
   function render() {
     drawBackground();
-    if (currentLevel === 2) drawLevelTwoLaneLabels();
     drawLavaPools();
     drawPlatforms();
     drawObstacles();
+    drawSpotlight();
+    if (currentLevel === 2) drawLevelTwoLaneLabels();
     drawExit();
     drawAcousticGates();
     for (const bell of bells) drawBell(bell);
     drawPlayer();
-    drawSpotlight();
     drawHud();
 
     if (state === "tutorial") {
