@@ -52,6 +52,52 @@
   const acousticGates = [
     { x: 820, y: 0, width: 14, height: 472, sequence: ["C5", "D5", "E5"], color: "#85dfe2" }
   ];
+  const tutorialPages = [
+    {
+      title: "Walk the quarry",
+      lines: [
+        "Hold A / D or the left and right arrow keys to walk.",
+        "The obsidian floor is a safe route beneath every ledge."
+      ]
+    },
+    {
+      title: "Jump between ledges",
+      lines: [
+        "Press W, Up, or Space to jump onto the low glass ledges.",
+        "Click or tap the game to jump; S / Down drops through a ledge."
+      ]
+    },
+    {
+      title: "Strike the bells",
+      lines: [
+        "Walk into a bell to ring it. Each bell strikes once when touched.",
+        "Follow the three bells from left to right along the path."
+      ]
+    },
+    {
+      title: "Listen for each pitch",
+      lines: [
+        "Amber C5, cyan D5, and violet E5 each have a distinct pitch.",
+        "Listen for the notes, or follow their labels if sound is off."
+      ]
+    },
+    {
+      title: "Play the harmonic chord",
+      lines: [
+        "In this quarry, the chord is made by playing notes in sequence.",
+        "Strike C5, then D5, then E5 in order within ten seconds."
+      ]
+    },
+    {
+      title: "Unlock the acoustic gate",
+      lines: [
+        "The gate displays the chord and tracks your note progress.",
+        "Complete the sequence, wait for it to open, then reach the doorway."
+      ]
+    }
+  ];
+  const tutorialBackButton = { x: 236, y: 402, width: 150, height: 42 };
+  const tutorialNextButton = { x: 574, y: 402, width: 190, height: 42 };
 
   const player = {
     x: 62,
@@ -104,6 +150,7 @@
   let bells = [];
   let strikeHistory = [];
   let state = "title";
+  let tutorialStep = 0;
   let jumpRequested = false;
   let dropRequested = false;
   let elapsed = 0;
@@ -155,6 +202,20 @@
     messageTimer = 5;
   }
 
+  function startTutorial() {
+    resetGame();
+    tutorialStep = 0;
+    state = "tutorial";
+  }
+
+  function advanceTutorial() {
+    if (tutorialStep === tutorialPages.length - 1) {
+      startGame();
+      return;
+    }
+    tutorialStep += 1;
+  }
+
   function initializeAudio() {
     if (!AudioContextConstructor) return;
     if (!audioContext) audioContext = new AudioContextConstructor();
@@ -201,7 +262,11 @@
   }
 
   function requestJump() {
-    if (state === "title" || state === "won") {
+    if (state === "title") {
+      startTutorial();
+      return;
+    }
+    if (state === "won") {
       startGame();
       return;
     }
@@ -218,14 +283,28 @@
       startGame();
       return;
     }
+    if (state === "tutorial") {
+      if (key === "escape") {
+        startGame();
+        return;
+      }
+      if (key === "arrowleft") {
+        tutorialStep = Math.max(0, tutorialStep - 1);
+        return;
+      }
+      if (["arrowright", "enter", " "].includes(key)) {
+        advanceTutorial();
+        return;
+      }
+      return;
+    }
     if (key === "escape" || key === "p") {
       if (state === "playing") state = "paused";
       else if (state === "paused") state = "playing";
       return;
     }
     if (state === "title" && (key === "enter" || key === " ")) {
-      startGame();
-      if (key === " ") jumpRequested = true;
+      startTutorial();
       return;
     }
     if (state === "won" && (key === "enter" || key === " ")) {
@@ -1171,6 +1250,105 @@
     ctx.fillText("A / D or ← / → MOVE    W / ↑ / SPACE JUMP    S / ↓ DROP    ESC PAUSE", WIDTH / 2, 369);
   }
 
+  function drawTutorial() {
+    const page = tutorialPages[tutorialStep];
+    ctx.fillStyle = "rgba(7, 9, 17, 0.84)";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.fillStyle = "rgba(18, 21, 33, 0.98)";
+    ctx.fillRect(120, 60, 720, 420);
+    ctx.strokeStyle = "rgba(196, 180, 145, 0.38)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(120.5, 60.5, 719, 419);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#bda778";
+    ctx.font = "11px 'DM Mono', monospace";
+    ctx.fillText("LEVEL 1 FIELD GUIDE", 158, 98);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#a9abb8";
+    ctx.fillText(`${String(tutorialStep + 1).padStart(2, "0")} / ${tutorialPages.length}`, 802, 98);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#f1ece2";
+    ctx.font = "700 29px 'Manrope', 'Segoe UI', sans-serif";
+    ctx.fillText(page.title, WIDTH / 2, 148);
+    ctx.fillStyle = "#d1cfca";
+    ctx.font = "15px 'Manrope', 'Segoe UI', sans-serif";
+    ctx.fillText(page.lines[0], WIDTH / 2, 198);
+    ctx.fillText(page.lines[1], WIDTH / 2, 226);
+
+    ctx.fillStyle = "#a9abb8";
+    ctx.font = "10px 'DM Mono', monospace";
+    ctx.fillText("THREE NOTES · ONE HARMONIC CHORD", WIDTH / 2, 258);
+    for (let index = 0; index < bells.length; index += 1) {
+      const bell = bells[index];
+      const x = 316 + index * 132;
+      ctx.fillStyle = bellRgba(bell, 0.1);
+      ctx.fillRect(x, 270, 92, 42);
+      ctx.strokeStyle = bellRgba(bell, 0.68);
+      ctx.strokeRect(x + 0.5, 270.5, 91, 41);
+      ctx.fillStyle = bell.color;
+      ctx.beginPath();
+      ctx.arc(x + 19, 291, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ede6d9";
+      ctx.font = "13px 'DM Mono', monospace";
+      ctx.textAlign = "left";
+      ctx.fillText(bell.note, x + 34, 296);
+      if (index < bells.length - 1) {
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#b8a680";
+        ctx.font = "16px 'DM Mono', monospace";
+        ctx.fillText("→", x + 112, 297);
+      }
+    }
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(231, 220, 196, 0.76)";
+    ctx.font = "10px 'DM Mono', monospace";
+    ctx.fillText("KEYBOARD  ← / → CHANGE LESSON · ENTER / SPACE NEXT · ESC SKIP", WIDTH / 2, 345);
+    ctx.fillText("MOUSE  CLICK BACK / NEXT · CLICK OR TAP THE GAME TO JUMP", WIDTH / 2, 367);
+
+    drawTutorialButton(tutorialBackButton, "←  BACK", tutorialStep > 0, false);
+    drawTutorialButton(
+      tutorialNextButton,
+      tutorialStep === tutorialPages.length - 1 ? "BEGIN LEVEL 1  →" : "NEXT  →",
+      true,
+      true
+    );
+  }
+
+  function drawTutorialButton(button, label, enabled, primary) {
+    ctx.fillStyle = enabled
+      ? primary ? "rgba(189, 154, 101, 0.24)" : "rgba(206, 211, 221, 0.08)"
+      : "rgba(206, 211, 221, 0.025)";
+    ctx.fillRect(button.x, button.y, button.width, button.height);
+    ctx.strokeStyle = enabled
+      ? primary ? "rgba(219, 186, 128, 0.8)" : "rgba(206, 211, 221, 0.32)"
+      : "rgba(206, 211, 221, 0.12)";
+    ctx.strokeRect(button.x + 0.5, button.y + 0.5, button.width - 1, button.height - 1);
+    ctx.textAlign = "center";
+    ctx.fillStyle = enabled ? "#eee5d3" : "rgba(206, 211, 221, 0.32)";
+    ctx.font = "11px 'DM Mono', monospace";
+    ctx.fillText(label, button.x + button.width / 2, button.y + 26);
+  }
+
+  function handleTutorialPointer(event) {
+    const bounds = canvas.getBoundingClientRect();
+    const x = (event.clientX - bounds.left) * WIDTH / bounds.width;
+    const y = (event.clientY - bounds.top) * HEIGHT / bounds.height;
+    if (containsPoint(tutorialBackButton, x, y)) {
+      tutorialStep = Math.max(0, tutorialStep - 1);
+    } else if (containsPoint(tutorialNextButton, x, y)) {
+      advanceTutorial();
+    }
+  }
+
+  function containsPoint(rect, x, y) {
+    return x >= rect.x && x <= rect.x + rect.width &&
+      y >= rect.y && y <= rect.y + rect.height;
+  }
+
   function render() {
     drawBackground();
     drawLavaPools();
@@ -1182,8 +1360,10 @@
     drawPlayer();
     drawHud();
 
-    if (state === "title") {
-      drawOverlay("Level 1 · Quiet Quarry", "Follow the glass ledges; ring C5, then D5, then E5.", "PRESS  ENTER  OR  CLICK  TO BEGIN");
+    if (state === "tutorial") {
+      drawTutorial();
+    } else if (state === "title") {
+      drawOverlay("Level 1 · Quiet Quarry", "Follow the glass ledges; ring C5, then D5, then E5.", "PRESS  ENTER  OR  CLICK  TO START TUTORIAL");
     } else if (state === "paused") {
       drawOverlay("A held breath", "The night waits where you left it.", "PRESS  ESC  OR  P  TO RESUME");
     } else if (state === "won") {
@@ -1202,6 +1382,10 @@
   canvas.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     canvas.focus();
+    if (state === "tutorial") {
+      handleTutorialPointer(event);
+      return;
+    }
     requestJump();
   });
   window.addEventListener("keydown", onKeyDown);

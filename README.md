@@ -6,6 +6,8 @@ Follow the continuous obsidian floor and hop onto a few low glass ledges. The cl
 
 Ring the three colored bells in order: **C5, D5, E5**. Their notes open the single acoustic gate at the end of the path.
 
+An interactive six-page field guide appears before the stage and explains movement, jumping, striking bells, note pitches, the ordered chord, and opening the gate. Use the on-screen buttons or keyboard navigation; `Esc` skips the guide.
+
 ## Run
 
 Open `index.html` in a modern browser.
@@ -17,5 +19,7 @@ Open `index.html` in a modern browser.
 - Drop through glass ledges: `S` or down arrow
 - Pause / resume: `Esc` or `P`
 - Restart: `R`
+- Start tutorial: `Enter` or click the title screen
+- Tutorial pages: left / right arrows; `Enter` or `Space` advances; `Esc` skips
 
 Open the gate, collect all three bells, and reach the glowing doorway.
