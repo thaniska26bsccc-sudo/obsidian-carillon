@@ -56,6 +56,11 @@
     { x: 799, y: 335, note: "G5", frequency: 783.99, color: "#ff8792", rgb: [255, 135, 146] },
     { x: 884, y: 432, note: "A5", frequency: 880, color: "#d0e58c", rgb: [208, 229, 140] }
   ];
+  const chordWindow = 10;
+  const acousticGates = [
+    { x: 760, y: 0, width: 14, height: 370, sequence: ["C5", "D5", "E5"], color: "#85dfe2" },
+    { x: 887, y: 0, width: 14, height: 472, sequence: ["E5", "G5", "A5"], color: "#e5bf83" }
+  ];
 
   const player = {
     x: 62,
@@ -122,8 +127,9 @@
   const solidPlatformColliders = platforms
     .filter((platform) => platform.type === "solid")
     .map((platform) => ({ x: platform.x, y: platform.y, width: platform.width, height: HEIGHT - platform.y }));
-  const solidColliders = [...solidPlatformColliders, ...obstacles];
+  const solidColliders = [...solidPlatformColliders, ...obstacles, ...acousticGates];
   let bells = [];
+  let strikeHistory = [];
   let state = "title";
   let jumpRequested = false;
   let dropRequested = false;
@@ -153,6 +159,11 @@
       proximity: 0,
       activatedAt: 0
     }));
+    strikeHistory = [];
+    for (const gate of acousticGates) {
+      gate.open = false;
+      gate.progress = 0;
+    }
     message = "";
     messageTimer = 0;
   }
@@ -256,6 +267,7 @@
   function update(dt) {
     elapsed += dt;
     if (messageTimer > 0) messageTimer -= dt;
+    refreshGateProgress();
     if (state !== "playing") return;
     player.dropThroughTimer = Math.max(0, player.dropThroughTimer - dt);
 
@@ -284,6 +296,7 @@
     player.x += player.vx * dt;
     player.x = Math.max(0, Math.min(WIDTH - player.width, player.x));
     for (const collider of solidColliders) {
+      if (collider.sequence && collider.open) continue;
       resolveHorizontalCollision(collider, previousX, previousY);
     }
     player.vy += GRAVITY * dt;
@@ -319,6 +332,7 @@
       }
     } else {
       for (const collider of solidColliders) {
+        if (collider.sequence && collider.open) continue;
         const colliderBottom = collider.y + collider.height;
         const overlapsCollider = player.x + player.width > collider.x &&
           player.x < collider.x + collider.width;
@@ -368,17 +382,45 @@
         bell.state = "activated";
         bell.activatedAt = elapsed;
         playBellTone(bell);
-        message = `${bell.note} rings through the quarry.`;
-        messageTimer = 1.5;
+        strikeHistory.push({ note: bell.note, time: elapsed });
+        refreshGateProgress();
+        const openedGate = acousticGates.find((gate) => gate.open && gate.progress === gate.sequence.length);
+        if (openedGate) {
+          message = `The ${openedGate.sequence.join(" - ")} chord opens an acoustic gate.`;
+          messageTimer = 2.2;
+        } else {
+          message = `${bell.note} rings through the quarry.`;
+          messageTimer = 1.5;
+        }
       }
     }
 
     const allBellsCollected = bells.every((bell) => bell.collected);
     const atExit = overlaps(player.x, player.y, player.width, player.height, 887, 411, 48, 59);
-    if (atExit && allBellsCollected) state = "won";
+    const allGatesOpen = acousticGates.every((gate) => gate.open);
+    if (atExit && allBellsCollected && allGatesOpen) state = "won";
     else if (atExit && messageTimer <= 0) {
-      message = "The carillon needs every bell.";
+      message = !allBellsCollected
+        ? "The carillon needs every bell."
+        : "The doorway still answers to a missing chord.";
       messageTimer = 1.5;
+    }
+  }
+
+  function refreshGateProgress() {
+    strikeHistory = strikeHistory.filter((strike) => elapsed - strike.time <= chordWindow);
+    for (const gate of acousticGates) {
+      let progress = 0;
+      const maxLength = Math.min(gate.sequence.length, strikeHistory.length);
+      for (let length = 1; length <= maxLength; length += 1) {
+        const historyStart = strikeHistory.length - length;
+        const matchesPrefix = gate.sequence.slice(0, length).every((note, index) =>
+          strikeHistory[historyStart + index].note === note
+        );
+        if (matchesPrefix) progress = length;
+      }
+      gate.progress = progress;
+      if (progress === gate.sequence.length) gate.open = true;
     }
   }
 
@@ -796,7 +838,8 @@
   }
 
   function drawExit() {
-    const active = bells.length > 0 && bells.every((bell) => bell.collected);
+    const active = bells.length > 0 && bells.every((bell) => bell.collected) &&
+      acousticGates.every((gate) => gate.open);
     ctx.fillStyle = active ? "rgba(198, 169, 113, 0.17)" : "rgba(120, 126, 151, 0.12)";
     ctx.beginPath();
     ctx.ellipse(911, 469, 39, 8, 0, 0, Math.PI * 2);
@@ -824,6 +867,39 @@
       ctx.beginPath();
       ctx.ellipse(911, 452, 9, 17, 0, 0, Math.PI * 2);
       ctx.fill();
+    }
+  }
+
+  function drawAcousticGates() {
+    for (const gate of acousticGates) {
+      const pulse = 0.72 + (Math.sin(elapsed * 4 + gate.x) + 1) * 0.14;
+      const alpha = gate.open ? 0.16 : 0.48 + pulse * 0.24;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.shadowColor = gate.color;
+      ctx.shadowBlur = gate.open ? 8 : 16;
+      ctx.fillStyle = gate.color;
+      ctx.fillRect(gate.x, gate.y, gate.width, gate.height);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "rgba(12, 14, 24, 0.88)";
+      ctx.fillRect(gate.x + 4, gate.y + 3, gate.width - 8, gate.height - 6);
+      ctx.strokeStyle = gate.color;
+      ctx.lineWidth = 1;
+      for (let y = gate.y + 9; y < gate.y + gate.height - 5; y += 12) {
+        ctx.beginPath();
+        ctx.moveTo(gate.x + 5, y);
+        ctx.lineTo(gate.x + gate.width - 5, y + 4);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.textAlign = "center";
+      ctx.font = "9px 'DM Mono', monospace";
+      ctx.fillStyle = gate.open ? "#d7e8d1" : gate.color;
+      ctx.fillText(gate.open ? "OPEN" : `${gate.progress}/${gate.sequence.length}`, gate.x + gate.width / 2, gate.y + 15);
+      ctx.font = "8px 'DM Mono', monospace";
+      ctx.fillStyle = "rgba(234, 224, 202, 0.86)";
+      ctx.fillText(gate.sequence.join(" · "), gate.x + gate.width / 2, gate.y + 26);
     }
   }
 
@@ -1040,6 +1116,7 @@
     drawPlatforms();
     drawObstacles();
     drawExit();
+    drawAcousticGates();
     for (const bell of bells) drawBell(bell);
     drawPlayer();
     drawHud();

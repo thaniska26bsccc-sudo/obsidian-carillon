@@ -6,6 +6,8 @@ Traverse solid obsidian ground, elevated glass shelves, narrow walkways, and lan
 
 Find five colored bells tuned to distinct notes. They glow as you approach and chime when touched.
 
+Two acoustic gates listen for ordered bell patterns. Strike **C5, D5, E5** to open the first gate, then **E5, G5, A5** to open the second. Play each sequence within 10 seconds; gate progress resets if the notes are out of order or the window expires.
+
 ## Run
 
 Open `index.html` in a modern browser.
@@ -18,4 +20,4 @@ Open `index.html` in a modern browser.
 - Pause / resume: `Esc` or `P`
 - Restart: `R`
 
-Collect all five bells and reach the glowing doorway.
+Open both gates, collect all five bells, and reach the glowing doorway.
