@@ -50,11 +50,11 @@
   ];
 
   const bellSpots = [
-    { x: 308, y: 365 },
-    { x: 473, y: 309 },
-    { x: 653, y: 259 },
-    { x: 799, y: 335 },
-    { x: 884, y: 432 }
+    { x: 308, y: 365, note: "C5", frequency: 523.25, color: "#ffbc70", rgb: [255, 188, 112] },
+    { x: 473, y: 309, note: "D5", frequency: 587.33, color: "#78dfe0", rgb: [120, 223, 224] },
+    { x: 653, y: 259, note: "E5", frequency: 659.25, color: "#c49bff", rgb: [196, 155, 255] },
+    { x: 799, y: 335, note: "G5", frequency: 783.99, color: "#ff8792", rgb: [255, 135, 146] },
+    { x: 884, y: 432, note: "A5", frequency: 880, color: "#d0e58c", rgb: [208, 229, 140] }
   ];
 
   const player = {
@@ -73,6 +73,8 @@
   };
 
   const keys = new Set();
+  const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+  let audioContext = null;
   const particles = Array.from({ length: 92 }, (_, index) => ({
     x: (index * 173 + 37) % WIDTH,
     y: (index * 79 + 19) % HEIGHT,
@@ -144,14 +146,49 @@
     player.animationTime = 0;
     player.dropThroughTimer = 0;
     player.groundedPlatform = platforms[0];
-    bells = bellSpots.map((bell) => ({ ...bell, collected: false }));
+    bells = bellSpots.map((bell) => ({
+      ...bell,
+      collected: false,
+      state: "dormant",
+      proximity: 0,
+      activatedAt: 0
+    }));
     message = "";
     messageTimer = 0;
   }
 
   function startGame() {
+    initializeAudio();
     resetGame();
     state = "playing";
+  }
+
+  function initializeAudio() {
+    if (!AudioContextConstructor) return;
+    if (!audioContext) audioContext = new AudioContextConstructor();
+    if (audioContext.state === "suspended") {
+      audioContext.resume().catch((error) => {
+        console.warn("The carillon audio context could not be resumed.", error);
+      });
+    }
+  }
+
+  function playBellTone(bell) {
+    if (!audioContext || audioContext.state !== "running") return;
+    const oscillator = audioContext.createOscillator();
+    const volume = audioContext.createGain();
+    const startTime = audioContext.currentTime;
+    const endTime = startTime + 1.05;
+
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(bell.frequency, startTime);
+    volume.gain.setValueAtTime(0.0001, startTime);
+    volume.gain.exponentialRampToValueAtTime(0.16, startTime + 0.035);
+    volume.gain.exponentialRampToValueAtTime(0.0001, endTime);
+    oscillator.connect(volume);
+    volume.connect(audioContext.destination);
+    oscillator.start(startTime);
+    oscillator.stop(endTime);
   }
 
   function respawnPlayer(reason) {
@@ -311,6 +348,12 @@
 
     for (const bell of bells) {
       const bob = Math.sin(elapsed * 2.7 + bell.x) * 3;
+      const playerCenterX = player.x + player.width / 2;
+      const playerCenterY = player.y + player.height / 2;
+      const distance = Math.hypot(playerCenterX - bell.x, playerCenterY - (bell.y + bob));
+      bell.proximity = Math.max(0, 1 - distance / 106);
+      if (!bell.collected) bell.state = bell.proximity > 0 ? "approaching" : "dormant";
+
       if (!bell.collected && overlaps(
         player.x,
         player.y,
@@ -322,7 +365,10 @@
         22
       )) {
         bell.collected = true;
-        message = "A clear note joins the night.";
+        bell.state = "activated";
+        bell.activatedAt = elapsed;
+        playBellTone(bell);
+        message = `${bell.note} rings through the quarry.`;
         messageTimer = 1.5;
       }
     }
@@ -681,35 +727,72 @@
   }
 
   function drawBell(bell) {
-    if (bell.collected) return;
     const bob = Math.sin(elapsed * 2.7 + bell.x) * 3;
     const x = bell.x;
     const y = bell.y + bob;
-    ctx.strokeStyle = "rgba(221, 184, 116, 0.4)";
+    const activated = bell.state === "activated";
+    const ringPulse = activated ? Math.max(0, 1 - (elapsed - bell.activatedAt) / 1.15) : 0;
+    const approachPulse = bell.proximity * (0.72 + (Math.sin(elapsed * 7 + bell.x) + 1) * 0.14);
+    const glowRadius = 17 + bell.proximity * 18 + ringPulse * 28;
+    const glowStrength = activated ? 0.24 + ringPulse * 0.32 : approachPulse * 0.42;
+    const glow = ctx.createRadialGradient(x, y, 2, x, y, glowRadius);
+    glow.addColorStop(0, bellRgba(bell, glowStrength));
+    glow.addColorStop(0.38, bellRgba(bell, glowStrength * 0.48));
+    glow.addColorStop(1, bellRgba(bell, 0));
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - glowRadius, y - glowRadius, glowRadius * 2, glowRadius * 2);
+
+    if (bell.proximity > 0 || activated) {
+      ctx.strokeStyle = bellRgba(bell, activated ? 0.55 + ringPulse * 0.35 : approachPulse * 0.75);
+      ctx.lineWidth = activated ? 1.5 + ringPulse : 1;
+      ctx.beginPath();
+      ctx.arc(x, y, 15 + bell.proximity * 8 + ringPulse * 24, elapsed * 1.4, elapsed * 1.4 + Math.PI * 1.35);
+      ctx.stroke();
+    }
+
+    const swing = Math.sin(elapsed * 4 + bell.x) * bell.proximity * 0.14 +
+      Math.sin(elapsed * 8) * ringPulse * 0.04;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(swing);
+    ctx.strokeStyle = bellRgba(bell, 0.38 + approachPulse * 0.4 + ringPulse * 0.2);
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(x, y - 27);
-    ctx.lineTo(x, y - 15);
+    ctx.moveTo(0, -27);
+    ctx.lineTo(0, -15);
     ctx.stroke();
-    ctx.fillStyle = "rgba(217, 180, 112, 0.14)";
+
+    ctx.fillStyle = bell.color;
     ctx.beginPath();
-    ctx.arc(x, y, 20, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#d8b576";
-    ctx.beginPath();
-    ctx.moveTo(x - 9, y - 4);
-    ctx.quadraticCurveTo(x - 8, y - 14, x, y - 15);
-    ctx.quadraticCurveTo(x + 8, y - 14, x + 9, y - 4);
-    ctx.lineTo(x + 12, y + 3);
-    ctx.lineTo(x - 12, y + 3);
+    ctx.moveTo(-9, -4);
+    ctx.quadraticCurveTo(-8, -14, 0, -15);
+    ctx.quadraticCurveTo(8, -14, 9, -4);
+    ctx.lineTo(12, 3);
+    ctx.lineTo(-12, 3);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = "#8c704a";
-    ctx.fillRect(x - 12, y + 3, 24, 3);
-    ctx.fillStyle = "#e8d4a9";
+
+    ctx.fillStyle = "#392f37";
+    ctx.fillRect(-12, 3, 24, 3);
+    ctx.fillStyle = bellRgba(bell, 0.72);
+    ctx.fillRect(-8, -5, 2, 6);
+    ctx.fillStyle = activated ? "#fff0c8" : bellRgba(bell, 0.8);
     ctx.beginPath();
-    ctx.arc(x, y - 2, 2, 0, Math.PI * 2);
+    ctx.arc(0, -2, 2, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+
+    if (bell.proximity > 0.12 || activated) {
+      ctx.textAlign = "center";
+      ctx.font = "9px 'DM Mono', monospace";
+      ctx.fillStyle = bellRgba(bell, activated ? 0.9 : 0.45 + bell.proximity * 0.5);
+      ctx.fillText(bell.note, x, y - glowRadius - 3);
+    }
+  }
+
+  function bellRgba(bell, alpha) {
+    const [red, green, blue] = bell.rgb;
+    return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
   }
 
   function drawExit() {
