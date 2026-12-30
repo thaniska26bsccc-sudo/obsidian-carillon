@@ -30,13 +30,16 @@
 
   const player = {
     x: 62,
-    y: 430,
-    width: 24,
-    height: 42,
+    y: 426,
+    width: 30,
+    height: 46,
     vx: 0,
     vy: 0,
     grounded: true,
-    facing: 1
+    facing: 1,
+    animation: "idle",
+    animationTime: 0,
+    dropThroughTimer: 0
   };
 
   const keys = new Set();
@@ -73,19 +76,25 @@
   let bells = [];
   let state = "title";
   let jumpRequested = false;
+  let dropRequested = false;
   let elapsed = 0;
   let lastFrame = 0;
   let messageTimer = 0;
   let message = "";
 
   function resetGame() {
+    keys.clear();
     jumpRequested = false;
+    dropRequested = false;
     player.x = 62;
-    player.y = 430;
+    player.y = 426;
     player.vx = 0;
     player.vy = 0;
     player.grounded = true;
     player.facing = 1;
+    player.animation = "idle";
+    player.animationTime = 0;
+    player.dropThroughTimer = 0;
     bells = bellSpots.map((bell) => ({ ...bell, collected: false }));
     message = "";
     messageTimer = 0;
@@ -106,7 +115,7 @@
 
   function onKeyDown(event) {
     const key = event.key.toLowerCase();
-    if (["arrowleft", "arrowright", "arrowup", " "].includes(key)) {
+    if (["arrowleft", "arrowright", "arrowup", "arrowdown", " "].includes(key)) {
       event.preventDefault();
     }
 
@@ -130,6 +139,9 @@
     }
 
     keys.add(key);
+    if (["arrowdown", "s"].includes(key) && !event.repeat && state === "playing" && player.grounded) {
+      dropRequested = true;
+    }
     if (["arrowup", "w", " "].includes(key) && !event.repeat) requestJump();
   }
 
@@ -141,6 +153,7 @@
     elapsed += dt;
     if (messageTimer > 0) messageTimer -= dt;
     if (state !== "playing") return;
+    player.dropThroughTimer = Math.max(0, player.dropThroughTimer - dt);
 
     const movingLeft = keys.has("arrowleft") || keys.has("a");
     const movingRight = keys.has("arrowright") || keys.has("d");
@@ -152,6 +165,12 @@
       player.grounded = false;
     }
     jumpRequested = false;
+    if (dropRequested && player.grounded) {
+      player.vy = Math.max(player.vy, 100);
+      player.grounded = false;
+      player.dropThroughTimer = 0.18;
+    }
+    dropRequested = false;
 
     const previousBottom = player.y + player.height;
     player.x += player.vx * dt;
@@ -160,7 +179,7 @@
     player.y += player.vy * dt;
     player.grounded = false;
 
-    if (player.vy >= 0) {
+    if (player.vy >= 0 && player.dropThroughTimer === 0) {
       const currentBottom = player.y + player.height;
       for (const platform of platforms) {
         const overlapsPlatform = player.x + player.width > platform.x &&
@@ -174,13 +193,27 @@
       }
     }
 
-    if (player.y > HEIGHT + 80) {
+    if (player.y > HEIGHT - player.height) {
       player.x = 62;
-      player.y = 430;
+      player.y = 426;
       player.vx = 0;
       player.vy = 0;
+      player.grounded = true;
+      player.animation = "idle";
+      player.animationTime = 0;
+      player.dropThroughTimer = 0;
       message = "The dark returns you to the beginning.";
       messageTimer = 2.2;
+    }
+
+    player.y = Math.max(0, player.y);
+    const nextAnimation = !player.grounded
+      ? player.vy < 0 ? "jump" : "fall"
+      : player.vx !== 0 ? "walk" : "idle";
+    if (nextAnimation === player.animation) player.animationTime += dt;
+    else {
+      player.animation = nextAnimation;
+      player.animationTime = 0;
     }
 
     for (const bell of bells) {
@@ -538,29 +571,165 @@
   }
 
   function drawPlayer() {
-    const x = Math.round(player.x);
+    const centerX = Math.round(player.x + player.width / 2);
     const y = Math.round(player.y);
-    ctx.fillStyle = "rgba(4, 5, 11, 0.35)";
+    const walking = player.animation === "walk";
+    const jumping = player.animation === "jump";
+    const falling = player.animation === "fall";
+    const phase = player.animationTime;
+    const stride = walking ? Math.sin(phase * 12) : 0;
+    const bob = walking ? Math.abs(stride) * 1.1 : Math.sin(phase * 2.8) * 0.7;
+    const legReach = jumping ? 2.6 : falling ? -2.2 : stride * 3.2;
+
+    ctx.fillStyle = "rgba(4, 5, 11, 0.42)";
     ctx.beginPath();
-    ctx.ellipse(x + player.width / 2, y + player.height + 2, 16, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(
+      centerX,
+      y + player.height + 3 + Math.min(18, Math.abs(player.vy) * 0.02),
+      Math.max(7, 17 - Math.abs(player.vy) * 0.012),
+      4,
+      0,
+      0,
+      Math.PI * 2
+    );
     ctx.fill();
 
-    ctx.fillStyle = "#252838";
-    ctx.fillRect(x + 4, y + 17, 16, 19);
-    ctx.fillStyle = "#b88755";
-    ctx.fillRect(x + 6, y + 4, 13, 13);
-    ctx.fillStyle = "#d9b786";
-    ctx.fillRect(x + 8, y + 1, 10, 12);
-    ctx.fillStyle = "#171925";
-    ctx.fillRect(x + (player.facing > 0 ? 15 : 8), y + 7, 2, 2);
-    ctx.fillStyle = "#858193";
-    ctx.fillRect(x + 3, y + 36, 8, 6);
-    ctx.fillRect(x + 14, y + 36, 8, 6);
-    ctx.fillStyle = "#bc9a67";
-    ctx.fillRect(x + 3, y + 35, 8, 2);
-    ctx.fillRect(x + 14, y + 35, 8, 2);
-    ctx.fillStyle = "#d3bc8d";
-    ctx.fillRect(x + (player.facing > 0 ? 20 : 2), y + 20, 3, 9);
+    ctx.save();
+    ctx.translate(centerX, y + bob);
+    ctx.scale(player.facing, 1);
+
+    const beam = ctx.createLinearGradient(4, 5, 38, 6);
+    beam.addColorStop(0, "rgba(255, 218, 147, 0.2)");
+    beam.addColorStop(1, "rgba(255, 179, 87, 0)");
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(5, 4);
+    ctx.lineTo(39, -8);
+    ctx.lineTo(39, 15);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = "#634a3c";
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-8, 27);
+    ctx.lineTo(-12, 4);
+    ctx.stroke();
+    ctx.strokeStyle = "#8b929b";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-17, 6);
+    ctx.lineTo(-6, 4);
+    ctx.stroke();
+    ctx.fillStyle = "#30374a";
+    ctx.fillRect(-13, 20, 8, 12);
+    ctx.fillStyle = "#b77a4d";
+    ctx.fillRect(-12, 22, 6, 2);
+
+    ctx.fillStyle = "#9e513d";
+    ctx.beginPath();
+    ctx.moveTo(-5, 14);
+    ctx.lineTo(5, 14);
+    ctx.lineTo(1, 21);
+    ctx.lineTo(-9, 18 - Math.sin(phase * 8) * 1.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#d08a54";
+    ctx.beginPath();
+    ctx.moveTo(-6, 13);
+    ctx.lineTo(6, 13);
+    ctx.lineTo(4, 17);
+    ctx.lineTo(-6, 17);
+    ctx.closePath();
+    ctx.fill();
+
+    function drawLeg(hipX, reach) {
+      ctx.strokeStyle = "#353b4b";
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(hipX, 31);
+      ctx.lineTo(hipX + reach * 0.5, 37);
+      ctx.lineTo(hipX + reach, 42);
+      ctx.stroke();
+      ctx.strokeStyle = "#b17c50";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(hipX + reach - 2, 43);
+      ctx.lineTo(hipX + reach + 3, 43);
+      ctx.stroke();
+    }
+
+    drawLeg(-4, legReach);
+    drawLeg(4, -legReach);
+
+    const coat = ctx.createLinearGradient(-9, 17, 9, 34);
+    coat.addColorStop(0, "#596477");
+    coat.addColorStop(0.45, "#394254");
+    coat.addColorStop(1, "#222938");
+    ctx.fillStyle = coat;
+    ctx.beginPath();
+    ctx.moveTo(-7, 15);
+    ctx.lineTo(6, 15);
+    ctx.lineTo(10, 21);
+    ctx.lineTo(8, 33);
+    ctx.lineTo(5, 35);
+    ctx.lineTo(-7, 34);
+    ctx.lineTo(-10, 22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#c18a57";
+    ctx.fillRect(-1, 18, 2, 13);
+    ctx.fillStyle = "#dbc18d";
+    ctx.fillRect(1, 24, 2, 2);
+    ctx.fillStyle = "#222937";
+    ctx.fillRect(5, 25, 5, 7);
+    ctx.fillStyle = "#b67d50";
+    ctx.fillRect(5, 25, 5, 1);
+
+    const armReach = jumping ? -3 : falling ? 3 : stride * 2.2;
+    ctx.strokeStyle = "#32394a";
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-7, 19);
+    ctx.lineTo(-10 - armReach, 25);
+    ctx.lineTo(-8 - armReach, 29);
+    ctx.moveTo(7, 19);
+    ctx.lineTo(10 + armReach, 24);
+    ctx.lineTo(9 + armReach, 28);
+    ctx.stroke();
+    ctx.fillStyle = "#c28d5a";
+    ctx.beginPath();
+    ctx.arc(-8 - armReach, 30, 2.4, 0, Math.PI * 2);
+    ctx.arc(9 + armReach, 29, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#d7b68a";
+    ctx.beginPath();
+    ctx.ellipse(0, 10, 6.5, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#303648";
+    ctx.beginPath();
+    ctx.ellipse(0, 6, 9, 5, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#9d704b";
+    ctx.fillRect(-9, 5, 18, 3);
+    ctx.fillStyle = "#d4a466";
+    ctx.beginPath();
+    ctx.ellipse(5, 6, 3, 2.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffe1a0";
+    ctx.beginPath();
+    ctx.arc(6, 6, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#292d3a";
+    ctx.fillRect(2, 9, 2, 2);
+    ctx.fillStyle = "#a8533e";
+    ctx.fillRect(-5, 14, 8, 2);
+
+    ctx.restore();
   }
 
   function drawHud() {
@@ -605,7 +774,7 @@
     ctx.fillText(detail, WIDTH / 2, 333);
     ctx.fillStyle = "rgba(231, 220, 196, 0.56)";
     ctx.font = "10px 'DM Mono', monospace";
-    ctx.fillText("A / D or ← / →  MOVE       W / ↑ / SPACE  JUMP       ESC  PAUSE", WIDTH / 2, 369);
+    ctx.fillText("A / D or ← / → MOVE    W / ↑ / SPACE JUMP    S / ↓ DROP    ESC PAUSE", WIDTH / 2, 369);
   }
 
   function render() {
@@ -640,7 +809,11 @@
   });
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
-  window.addEventListener("blur", () => keys.clear());
+  window.addEventListener("blur", () => {
+    keys.clear();
+    jumpRequested = false;
+    dropRequested = false;
+  });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && state === "playing") state = "paused";
     lastFrame = 0;

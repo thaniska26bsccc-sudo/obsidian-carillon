@@ -10,6 +10,7 @@ Open `index.html` in a modern browser.
 
 - Move: `A` / `D` or the left / right arrow keys
 - Jump: `W`, up arrow, space, or click / tap the game
+- Drop through platforms: `S` or down arrow
 - Pause / resume: `Esc` or `P`
 - Restart: `R`
 
