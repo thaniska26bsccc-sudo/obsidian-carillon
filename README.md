@@ -1,6 +1,6 @@
 # Obsidian Carillon
 
-A single-screen 2D platform game built with HTML5 Canvas, CSS, and vanilla JavaScript.
+A single-screen 2D platform game set in a volcanic obsidian quarry, built with HTML5 Canvas, CSS, and vanilla JavaScript.
 
 ## Run
 
