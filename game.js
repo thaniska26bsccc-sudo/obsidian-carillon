@@ -11,30 +11,10 @@
   const fragileWarningDuration = 1.1;
 
   const platforms = [
-    { x: 0, y: 472, width: 212, type: "solid", material: "obsidian" },
-    { x: 275, y: 472, width: 170, type: "solid", material: "obsidian" },
-    { x: 510, y: 472, width: 165, type: "solid", material: "obsidian" },
-    { x: 755, y: 472, width: 205, type: "solid", material: "obsidian" },
-    { x: 230, y: 400, width: 135, type: "landing", material: "obsidian-glass", dropThrough: true },
-    {
-      x: 400,
-      y: 344,
-      width: 112,
-      type: "walkway",
-      material: "volcanic-glass",
-      dropThrough: true,
-      fragile: true
-    },
-    { x: 590, y: 294, width: 145, type: "elevated", material: "volcanic-glass", dropThrough: true },
-    {
-      x: 720,
-      y: 370,
-      width: 140,
-      type: "walkway",
-      material: "obsidian-glass",
-      dropThrough: true,
-      fragile: true
-    }
+    { x: 0, y: 472, width: WIDTH, type: "solid", material: "obsidian" },
+    { x: 145, y: 420, width: 170, type: "landing", material: "obsidian-glass", dropThrough: true },
+    { x: 380, y: 400, width: 170, type: "walkway", material: "volcanic-glass", dropThrough: true },
+    { x: 615, y: 420, width: 170, type: "elevated", material: "volcanic-glass", dropThrough: true }
   ];
 
   const platformStyles = {
@@ -60,24 +40,17 @@
     }
   };
 
-  const lavaPools = [
-    { x: 212, y: 493, width: 63, height: 47 },
-    { x: 445, y: 493, width: 65, height: 47 },
-    { x: 675, y: 493, width: 80, height: 47 }
-  ];
+  const lavaPools = [];
 
   const bellSpots = [
-    { x: 308, y: 365, note: "C5", frequency: 523.25, color: "#ffbc70", rgb: [255, 188, 112] },
-    { x: 473, y: 309, note: "D5", frequency: 587.33, color: "#78dfe0", rgb: [120, 223, 224] },
-    { x: 653, y: 259, note: "E5", frequency: 659.25, color: "#c49bff", rgb: [196, 155, 255] },
-    { x: 799, y: 335, note: "G5", frequency: 783.99, color: "#ff8792", rgb: [255, 135, 146] },
-    { x: 884, y: 432, note: "A5", frequency: 880, color: "#d0e58c", rgb: [208, 229, 140] }
+    { x: 225, y: 405, note: "C5", frequency: 523.25, color: "#ffbc70", rgb: [255, 188, 112] },
+    { x: 465, y: 385, note: "D5", frequency: 587.33, color: "#78dfe0", rgb: [120, 223, 224] },
+    { x: 685, y: 405, note: "E5", frequency: 659.25, color: "#c49bff", rgb: [196, 155, 255] }
   ];
   const chordWindow = 10;
   const gateOpeningDuration = 0.85;
   const acousticGates = [
-    { x: 760, y: 0, width: 14, height: 370, sequence: ["C5", "D5", "E5"], color: "#85dfe2" },
-    { x: 887, y: 0, width: 14, height: 472, sequence: ["E5", "G5", "A5"], color: "#e5bf83" }
+    { x: 820, y: 0, width: 14, height: 472, sequence: ["C5", "D5", "E5"], color: "#85dfe2" }
   ];
 
   const player = {
@@ -98,14 +71,14 @@
   const keys = new Set();
   const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
   let audioContext = null;
-  const particles = Array.from({ length: 92 }, (_, index) => ({
+  const particles = Array.from({ length: 56 }, (_, index) => ({
     x: (index * 173 + 37) % WIDTH,
     y: (index * 79 + 19) % HEIGHT,
     radius: index % 9 === 0 ? 2 : index % 3 === 0 ? 1.4 : 0.8,
     phase: index * 0.73,
-    speed: 5 + (index % 7) * 3,
-    drift: 4 + (index % 5) * 2,
-    ember: index % 4 !== 0
+    speed: 2 + (index % 5) * 1.5,
+    drift: 2 + (index % 4),
+    ember: index % 5 === 0
   }));
 
   const farRidge = [
@@ -119,29 +92,11 @@
     [787, 377], [852, 321], [919, 278], [960, 316]
   ];
   const crystalFormations = [
-    { x: 378, y: 466, height: 53, width: 25 },
-    { x: 476, y: 470, height: 40, width: 22 },
-    { x: 691, y: 468, height: 58, width: 28 },
     { x: 88, y: 392, height: 48, width: 25 },
     { x: 548, y: 374, height: 46, width: 22 },
     { x: 935, y: 315, height: 55, width: 28 }
   ];
-  const obstacles = [
-    {
-      x: 162,
-      y: 438,
-      width: 24,
-      height: 34,
-      crystal: { x: 174, y: 472, height: 45, width: 23 }
-    },
-    {
-      x: 738,
-      y: 343,
-      width: 20,
-      height: 27,
-      crystal: { x: 748, y: 370, height: 40, width: 20 }
-    }
-  ];
+  const obstacles = [];
   const solidPlatformColliders = platforms
     .filter((platform) => platform.type === "solid")
     .map((platform) => ({ x: platform.x, y: platform.y, width: platform.width, height: HEIGHT - platform.y }));
@@ -196,6 +151,8 @@
     initializeAudio();
     resetGame();
     state = "playing";
+    message = "Follow the ledges and ring C5, D5, then E5.";
+    messageTimer = 5;
   }
 
   function initializeAudio() {
@@ -499,9 +456,9 @@
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-    drawLightPool(735, 245, 330, "rgba(255, 91, 39, 0.24)");
-    drawLightPool(205, 388, 245, "rgba(244, 77, 36, 0.15)");
-    drawLightPool(540, 340, 210, "rgba(104, 119, 191, 0.11)");
+    drawLightPool(735, 245, 330, "rgba(255, 91, 39, 0.16)");
+    drawLightPool(205, 388, 245, "rgba(244, 77, 36, 0.08)");
+    drawLightPool(540, 340, 210, "rgba(104, 119, 191, 0.15)");
     drawMountainRidges();
     drawQuarrySeams();
     drawDistantCaldera();
@@ -603,8 +560,8 @@
     ctx.save();
     ctx.globalAlpha = pulse;
     const halo = ctx.createRadialGradient(735, 228, 22, 735, 228, 82);
-    halo.addColorStop(0, "rgba(255, 126, 55, 0.43)");
-    halo.addColorStop(0.55, "rgba(238, 72, 39, 0.13)");
+    halo.addColorStop(0, "rgba(255, 126, 55, 0.3)");
+    halo.addColorStop(0.55, "rgba(238, 72, 39, 0.09)");
     halo.addColorStop(1, "rgba(238, 72, 39, 0)");
     ctx.fillStyle = halo;
     ctx.fillRect(640, 133, 190, 190);
@@ -612,12 +569,12 @@
     ctx.beginPath();
     ctx.arc(735, 226, 31, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "rgba(255, 145, 73, 0.72)";
+    ctx.strokeStyle = "rgba(255, 145, 73, 0.52)";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(735, 226, 35, 0, Math.PI * 2);
     ctx.stroke();
-    drawLavaCrack([[737, 197], [731, 211], [739, 220], [730, 234], [736, 253]], 2, 0.9);
+    drawLavaCrack([[737, 197], [731, 211], [739, 220], [730, 234], [736, 253]], 2, 0.62);
     ctx.restore();
   }
 
@@ -700,7 +657,7 @@
   }
 
   function drawAtmosphericHaze() {
-    const flicker = 0.07 + (Math.sin(elapsed * 3.1) + 1) * 0.025;
+    const flicker = 0.035 + (Math.sin(elapsed * 2.2) + 1) * 0.012;
     const haze = ctx.createLinearGradient(0, 300, 0, HEIGHT);
     haze.addColorStop(0, "rgba(255, 105, 49, 0)");
     haze.addColorStop(1, `rgba(255, 91, 42, ${flicker})`);
@@ -718,11 +675,12 @@
     for (const platform of platforms) {
       if (platform.state === "gone") continue;
       const style = platformStyles[platform.type];
-      const rock = ctx.createLinearGradient(0, platform.y, 0, HEIGHT);
+      const platformDepth = platform.type === "solid" ? HEIGHT - platform.y : 36;
+      const rock = ctx.createLinearGradient(0, platform.y, 0, platform.y + platformDepth);
       rock.addColorStop(0, style.face[0]);
       rock.addColorStop(1, style.face[1]);
       ctx.fillStyle = rock;
-      ctx.fillRect(platform.x, platform.y, platform.width, HEIGHT - platform.y);
+      ctx.fillRect(platform.x, platform.y, platform.width, platformDepth);
       ctx.fillStyle = style.edge;
       ctx.fillRect(platform.x, platform.y, platform.width, 3);
       ctx.fillStyle = platform.material === "obsidian" ? "#b36b4e" : "#c2d4d7";
@@ -732,7 +690,7 @@
 
       ctx.save();
       ctx.beginPath();
-      ctx.rect(platform.x + 2, platform.y + 4, platform.width - 4, HEIGHT - platform.y - 4);
+      ctx.rect(platform.x + 2, platform.y + 4, platform.width - 4, platformDepth - 4);
       ctx.clip();
       for (let x = platform.x + 16; x < platform.x + platform.width - 10; x += platform.type === "walkway" ? 27 : 38) {
         ctx.fillStyle = "rgba(4, 6, 13, 0.43)";
@@ -743,7 +701,7 @@
 
       if (platform.material === "obsidian") {
         const crackX = platform.x + platform.width * 0.31;
-        const crackLength = Math.min(42, HEIGHT - platform.y - 12);
+        const crackLength = Math.min(42, platformDepth - 12);
         drawLavaCrack([
           [crackX, platform.y + 5],
           [crackX - 5, platform.y + 13],
@@ -1170,13 +1128,13 @@
 
   function drawHud() {
     ctx.fillStyle = "rgba(8, 10, 18, 0.48)";
-    ctx.fillRect(18, 17, 181, 41);
+    ctx.fillRect(18, 17, 220, 41);
     ctx.strokeStyle = "rgba(221, 210, 187, 0.2)";
-    ctx.strokeRect(18.5, 17.5, 180, 40);
+    ctx.strokeRect(18.5, 17.5, 219, 40);
     ctx.fillStyle = "#c8b58c";
-    ctx.font = "11px 'DM Mono', monospace";
+    ctx.font = "10px 'DM Mono', monospace";
     ctx.textAlign = "left";
-    ctx.fillText("CARILLON BELLS", 30, 34);
+    ctx.fillText("LEVEL 1 · QUIET QUARRY", 30, 34);
     const count = bells.filter((bell) => bell.collected).length;
     ctx.fillStyle = "#f0e5ce";
     ctx.font = "15px 'DM Mono', monospace";
@@ -1225,7 +1183,7 @@
     drawHud();
 
     if (state === "title") {
-      drawOverlay("Obsidian Carillon", "A silent ruin. Five bells. One way home.", "PRESS  ENTER  OR  CLICK  TO BEGIN");
+      drawOverlay("Level 1 · Quiet Quarry", "Follow the glass ledges; ring C5, then D5, then E5.", "PRESS  ENTER  OR  CLICK  TO BEGIN");
     } else if (state === "paused") {
       drawOverlay("A held breath", "The night waits where you left it.", "PRESS  ESC  OR  P  TO RESUME");
     } else if (state === "won") {

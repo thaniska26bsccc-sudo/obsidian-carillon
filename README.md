@@ -1,14 +1,10 @@
-# Obsidian Carillon
+# Obsidian Carillon — Level 1
 
-A single-screen 2D platform game set in a volcanic obsidian quarry, built with HTML5 Canvas, CSS, and vanilla JavaScript.
+A gentle guided starter stage in a calm volcanic glass quarry, built with HTML5 Canvas, CSS, and vanilla JavaScript.
 
-Traverse solid obsidian ground, elevated glass shelves, narrow walkways, and landing ledges. Crystal outcrops block the way; lava pools send you back to solid ground.
+Follow the continuous obsidian floor and hop onto a few low glass ledges. The clear route stays safe if you miss a jump.
 
-Two glass walkways have visible cleavage seams. Landing on one starts a 1.1-second cracking warning before it shatters and drops away.
-
-Find five colored bells tuned to distinct notes. They glow as you approach and chime when touched.
-
-Two acoustic gates listen for ordered bell patterns. Strike **C5, D5, E5** to open the first gate, then **E5, G5, A5** to open the second. Play each sequence within 10 seconds; gate progress resets if the notes are out of order or the window expires.
+Ring the three colored bells in order: **C5, D5, E5**. Their notes open the single acoustic gate at the end of the path.
 
 ## Run
 
@@ -22,4 +18,4 @@ Open `index.html` in a modern browser.
 - Pause / resume: `Esc` or `P`
 - Restart: `R`
 
-Open both gates, collect all five bells, and reach the glowing doorway.
+Open the gate, collect all three bells, and reach the glowing doorway.
