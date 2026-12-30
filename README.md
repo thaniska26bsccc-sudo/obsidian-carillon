@@ -8,9 +8,11 @@ Level 2, the Echoing Rift, now forces a split-lane traversal over lava. Climb th
 
 An interactive six-page field guide appears before the stage and explains movement, jumping, striking bells, note pitches, the ordered chord, and opening the gate. Use the on-screen buttons or keyboard navigation; `Esc` skips the guide.
 
-The HUD shows level, score, each bell's status, the last pitch, chord progress, gate state, and retry count. Correct chord strikes award 100 points each, completing the chord awards 500, and finishing the stage awards 1,000.
+The HUD shows the level, score, player position, each bell's status, the last pitch, chord progress, gate state, spotlight heading, platform stability, stage completion progress, and retry count. Its beat / chord timer and colored strike feedback also show timing success or failure. Correct chord strikes award 100 points each, completing the chord awards 500, and finishing the stage awards 1,000.
 
-Complete each chord sequence and reach the doorway to win the stage. In Level 1, an expired chord attempt ends the stage and offers a retry; Level 2 timing misses reset only the current chord so you can try again. Press `Enter` or click the end-screen button to continue or retry; after Level 1, **Continue to Level 2** starts the Echoing Rift.
+Complete each chord sequence and reach the doorway to win the stage. In Level 1, an expired chord attempt ends the stage and offers a retry; Level 2 timing misses reset only the current chord so you can try again. Press `Enter` or click the end-screen button to continue or retry; after Level 1, **Continue to Level 2** starts the Echoing Rift. Victory and retry screens also have a **Main Menu** button.
+
+The title screen offers **Start Level 1** and **How to Play**. `Enter` starts the game and `T` opens the field guide. The pause screen offers resume, restart level, or return to the main menu. `M` returns to the main menu from gameplay, pause, or an end screen.
 
 ## Run
 
@@ -23,9 +25,11 @@ Open `index.html` in a modern browser.
 - Mouse / touch: drag left or right to walk; click / tap a nearby bell to strike it
 - Drop through glass ledges: `S` or down arrow
 - Re-strike a nearby collected bell: `E`
-- Pause / resume: `Esc` or `P`
+- Pause / resume: `Esc` or `P`; press `Enter` / `Space` or click **Resume** while paused
 - Restart: `R`
-- Start tutorial: `Enter` or click the title screen
+- Main menu: `M`
+- Start Level 1: `Enter` or click **Start Level 1** on the title screen
+- Field guide: `T` or click **How to Play** on the title screen
 - Tutorial pages: left / right arrows; `Enter` or `Space` advances; `Esc` skips
 
 Open every gate, collect all stage bells, and reach the glowing doorway.
