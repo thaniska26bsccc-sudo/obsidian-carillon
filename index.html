@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#090b14">
+    <meta name="description" content="Explore a moonlit ruin and ring the bells of Obsidian Carillon.">
+    <title>Obsidian Carillon</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="game.js" defer></script>
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="masthead">
+        <p class="eyebrow">A little nocturne in pixels</p>
+        <h1>Obsidian <span>Carillon</span></h1>
+      </header>
+      <section class="game-frame" aria-label="Obsidian Carillon platform game">
+        <canvas
+          id="game"
+          width="960"
+          height="540"
+          tabindex="0"
+          aria-label="A moonlit platform game. Move with A and D or the arrow keys, jump with W, up, or space, and click to jump."
+        >
+          Your browser does not support HTML Canvas.
+        </canvas>
+      </section>
+      <footer class="controls">
+        <span><kbd>A</kbd> <kbd>D</kbd> <span class="muted">or</span> <kbd>←</kbd> <kbd>→</kbd> move</span>
+        <span><kbd>W</kbd> <span class="muted">/</span> <kbd>↑</kbd> <span class="muted">/</span> <kbd>Space</kbd> jump</span>
+        <span><kbd>Esc</kbd> pause <span class="muted">·</span> <kbd>R</kbd> restart</span>
+        <span class="mouse-hint">Click / tap to jump</span>
+      </footer>
+    </main>
+  </body>
+</html>
