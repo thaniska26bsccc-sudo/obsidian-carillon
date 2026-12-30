@@ -10,6 +10,8 @@ An interactive six-page field guide appears before the stage and explains moveme
 
 The HUD shows level, score, each bell's status, the last pitch, chord progress, gate state, and retry count. Correct chord strikes award 100 points each, completing the chord awards 500, and finishing the stage awards 1,000.
 
+Complete the chord and reach the doorway to win. If a started chord sequence expires before the gate opens, Level 1 ends and offers a retry. Press `Enter` or click the end-screen button to continue or retry. The victory screen's **Continue to Level 2** button opens a coming-soon screen until that stage is built.
+
 ## Run
 
 Open `index.html` in a modern browser.

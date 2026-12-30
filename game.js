@@ -101,6 +101,7 @@
   ];
   const tutorialBackButton = { x: 236, y: 402, width: 150, height: 42 };
   const tutorialNextButton = { x: 574, y: 402, width: 190, height: 42 };
+  const endScreenButton = { x: 330, y: 402, width: 300, height: 48 };
 
   const player = {
     x: 62,
@@ -200,6 +201,7 @@
       gate.openingAt = null;
       gate.opened = false;
       gate.progress = 0;
+      gate.sequenceStartedAt = null;
     }
     message = "";
     messageTimer = 0;
@@ -281,6 +283,14 @@
       return;
     }
     if (state === "won") {
+      state = "level2";
+      return;
+    }
+    if (state === "lost") {
+      startGame(true);
+      return;
+    }
+    if (state === "level2") {
       startGame();
       return;
     }
@@ -294,7 +304,7 @@
     }
 
     if (key === "r") {
-      startGame(state === "playing" || state === "paused");
+      startGame(state === "playing" || state === "paused" || state === "lost");
       return;
     }
     if (state === "tutorial") {
@@ -312,6 +322,19 @@
       }
       return;
     }
+    if (state === "won") {
+      if (key === "enter" || key === " ") state = "level2";
+      return;
+    }
+    if (state === "lost") {
+      if (key === "enter" || key === " ") startGame(true);
+      return;
+    }
+    if (state === "level2") {
+      if (key === "escape") state = "won";
+      else if (key === "enter" || key === " ") startGame();
+      return;
+    }
     if (key === "escape" || key === "p") {
       if (state === "playing") state = "paused";
       else if (state === "paused") state = "playing";
@@ -319,10 +342,6 @@
     }
     if (state === "title" && (key === "enter" || key === " ")) {
       startTutorial();
-      return;
-    }
-    if (state === "won" && (key === "enter" || key === " ")) {
-      startGame();
       return;
     }
     if (state === "playing" && key === "e" && !event.repeat) {
@@ -345,7 +364,15 @@
   function update(dt) {
     elapsed += dt;
     if (messageTimer > 0) messageTimer -= dt;
-    refreshGateProgress();
+    if (state === "playing") {
+      if (chordAttemptExpired()) {
+        state = "lost";
+        message = "The chord faded before the gate opened.";
+        messageTimer = 0;
+      } else {
+        refreshGateProgress();
+      }
+    }
     if (state !== "playing") return;
     updateFragilePlatforms(dt);
     player.dropThroughTimer = Math.max(0, player.dropThroughTimer - dt);
@@ -496,6 +523,10 @@
         );
         if (matchesPrefix) progress = length;
       }
+      if (progress === 0) gate.sequenceStartedAt = null;
+      else if (gate.progress === 0 || gate.sequenceStartedAt === null) {
+        gate.sequenceStartedAt = elapsed;
+      }
       gate.progress = progress;
       if (progress === gate.sequence.length && gate.openingAt === null && !gate.opened) {
         gate.openingAt = elapsed;
@@ -504,6 +535,13 @@
         gate.opened = true;
       }
     }
+  }
+
+  function chordAttemptExpired() {
+    return acousticGates.some((gate) =>
+      !gate.opened && gate.openingAt === null && gate.sequenceStartedAt !== null &&
+      elapsed - gate.sequenceStartedAt > chordWindow
+    );
   }
 
   function ringNearestBell() {
@@ -1350,7 +1388,16 @@
     ctx.fillText(detail, WIDTH / 2, 333);
     ctx.fillStyle = "rgba(231, 220, 196, 0.56)";
     ctx.font = "10px 'DM Mono', monospace";
-    ctx.fillText("A / D or ← / → MOVE    W / ↑ / SPACE JUMP    S / ↓ DROP    ESC PAUSE", WIDTH / 2, 369);
+    const controls = state === "won"
+      ? "ENTER OR BUTTON · CONTINUE TO LEVEL 2"
+      : state === "lost"
+        ? "ENTER OR BUTTON · RETRY LEVEL 1"
+        : state === "level2"
+          ? "ENTER OR BUTTON · RETURN TO LEVEL 1 · ESC BACK"
+          : state === "paused"
+            ? "ESC OR P TO RESUME"
+            : "A / D OR ← / → MOVE    W / ↑ / SPACE JUMP    S / ↓ DROP    ESC PAUSE";
+    ctx.fillText(controls, WIDTH / 2, 369);
   }
 
   function drawTutorial() {
@@ -1437,14 +1484,20 @@
   }
 
   function handleTutorialPointer(event) {
-    const bounds = canvas.getBoundingClientRect();
-    const x = (event.clientX - bounds.left) * WIDTH / bounds.width;
-    const y = (event.clientY - bounds.top) * HEIGHT / bounds.height;
+    const { x, y } = canvasPointerPosition(event);
     if (containsPoint(tutorialBackButton, x, y)) {
       tutorialStep = Math.max(0, tutorialStep - 1);
     } else if (containsPoint(tutorialNextButton, x, y)) {
       advanceTutorial();
     }
+  }
+
+  function canvasPointerPosition(event) {
+    const bounds = canvas.getBoundingClientRect();
+    return {
+      x: (event.clientX - bounds.left) * WIDTH / bounds.width,
+      y: (event.clientY - bounds.top) * HEIGHT / bounds.height
+    };
   }
 
   function containsPoint(rect, x, y) {
@@ -1470,8 +1523,31 @@
     } else if (state === "paused") {
       drawOverlay("A held breath", "The night waits where you left it.", "PRESS  ESC  OR  P  TO RESUME");
     } else if (state === "won") {
-      drawOverlay("The night sings", `Level complete · score ${score}`, "PRESS  ENTER  OR  R  TO PLAY AGAIN");
+      drawOverlay("The night sings", `Level complete · score ${score}`, "CHORD COMPLETE · GATE OPEN");
+      drawEndScreenButton("CONTINUE TO LEVEL 2");
+    } else if (state === "lost") {
+      drawOverlay("A chord unmade", "The sequence timed out before the gate opened.", `RETRIES ${retryCount} · PRESS ENTER TO RETRY`);
+      drawEndScreenButton("RETRY LEVEL 1");
+    } else if (state === "level2") {
+      drawOverlay("Level 2", "A new quarry is coming soon.", "PRESS ENTER TO RESTART LEVEL 1 · ESC TO RETURN");
+      drawEndScreenButton("RETURN TO LEVEL 1");
     }
+  }
+
+  function drawEndScreenButton(label) {
+    ctx.fillStyle = "rgba(189, 154, 101, 0.24)";
+    ctx.fillRect(endScreenButton.x, endScreenButton.y, endScreenButton.width, endScreenButton.height);
+    ctx.strokeStyle = "rgba(219, 186, 128, 0.8)";
+    ctx.strokeRect(
+      endScreenButton.x + 0.5,
+      endScreenButton.y + 0.5,
+      endScreenButton.width - 1,
+      endScreenButton.height - 1
+    );
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#eee5d3";
+    ctx.font = "11px 'DM Mono', monospace";
+    ctx.fillText(label, endScreenButton.x + endScreenButton.width / 2, endScreenButton.y + 29);
   }
 
   function frame(timestamp) {
@@ -1489,7 +1565,18 @@
       handleTutorialPointer(event);
       return;
     }
-    requestJump();
+    const { x, y } = canvasPointerPosition(event);
+    if (state === "won") {
+      if (containsPoint(endScreenButton, x, y)) state = "level2";
+    } else if (state === "lost") {
+      if (containsPoint(endScreenButton, x, y)) startGame(true);
+    } else if (state === "level2") {
+      if (containsPoint(endScreenButton, x, y)) startGame();
+    } else if (state === "title") {
+      startTutorial();
+    } else if (state === "playing") {
+      requestJump();
+    }
   });
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
