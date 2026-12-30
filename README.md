@@ -1,16 +1,16 @@
-# Obsidian Carillon — Level 1
+# Obsidian Carillon — Levels 1–2
 
-A gentle guided starter stage in a calm volcanic glass quarry, built with HTML5 Canvas, CSS, and vanilla JavaScript.
+A two-stage platformer in a volcanic glass quarry, built with HTML5 Canvas, CSS, and vanilla JavaScript.
 
-Follow the continuous obsidian floor and hop onto a few low glass ledges. The clear route stays safe if you miss a jump.
+Level 1 is a gentle guided starter stage. Follow the continuous obsidian floor and hop onto a few low glass ledges; the clear route stays safe if you miss a jump.
 
-Ring the three colored bells in order: **C5, D5, E5**. Their notes open the single acoustic gate at the end of the path. Touch a bell to collect and ring it, or press `E` nearby to strike a collected bell again and retry the chord.
+Level 2, the Echoing Rift, adds split lanes across lava clefts, elevated paths, and unstable glass ledges that crack and fall after landing. Six tuned bells open two gates in sequence: play **C5, D5, E5** for the first gate, then **F5, G5, A5** for the second. Touch a bell to collect and ring it, or press `E` nearby to strike a collected bell again and retry the chord.
 
 An interactive six-page field guide appears before the stage and explains movement, jumping, striking bells, note pitches, the ordered chord, and opening the gate. Use the on-screen buttons or keyboard navigation; `Esc` skips the guide.
 
 The HUD shows level, score, each bell's status, the last pitch, chord progress, gate state, and retry count. Correct chord strikes award 100 points each, completing the chord awards 500, and finishing the stage awards 1,000.
 
-Complete the chord and reach the doorway to win. If a started chord sequence expires before the gate opens, Level 1 ends and offers a retry. Press `Enter` or click the end-screen button to continue or retry. The victory screen's **Continue to Level 2** button opens a coming-soon screen until that stage is built.
+Complete each chord sequence and reach the doorway to win the stage. If a started chord sequence expires before its gate opens, the stage ends and offers a retry. Press `Enter` or click the end-screen button to continue or retry; after Level 1, **Continue to Level 2** starts the Echoing Rift.
 
 ## Run
 
@@ -27,4 +27,4 @@ Open `index.html` in a modern browser.
 - Start tutorial: `Enter` or click the title screen
 - Tutorial pages: left / right arrows; `Enter` or `Space` advances; `Esc` skips
 
-Open the gate, collect all three bells, and reach the glowing doorway.
+Open every gate, collect all stage bells, and reach the glowing doorway.

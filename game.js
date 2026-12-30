@@ -13,12 +13,58 @@
   const chordPoints = 500;
   const stageCompletePoints = 1000;
 
-  const platforms = [
-    { x: 0, y: 472, width: WIDTH, type: "solid", material: "obsidian" },
-    { x: 145, y: 420, width: 170, type: "landing", material: "obsidian-glass", dropThrough: true },
-    { x: 380, y: 400, width: 170, type: "walkway", material: "volcanic-glass", dropThrough: true },
-    { x: 615, y: 420, width: 170, type: "elevated", material: "volcanic-glass", dropThrough: true }
-  ];
+  const levelLayouts = {
+    1: {
+      platforms: [
+        { x: 0, y: 472, width: WIDTH, type: "solid", material: "obsidian" },
+        { x: 145, y: 420, width: 170, type: "landing", material: "obsidian-glass", dropThrough: true },
+        { x: 380, y: 400, width: 170, type: "walkway", material: "volcanic-glass", dropThrough: true },
+        { x: 615, y: 420, width: 170, type: "elevated", material: "volcanic-glass", dropThrough: true }
+      ],
+      lavaPools: [],
+      bells: [
+        { x: 225, y: 405, note: "C5", frequency: 523.25, color: "#ffbc70", rgb: [255, 188, 112] },
+        { x: 465, y: 385, note: "D5", frequency: 587.33, color: "#78dfe0", rgb: [120, 223, 224] },
+        { x: 685, y: 405, note: "E5", frequency: 659.25, color: "#c49bff", rgb: [196, 155, 255] }
+      ],
+      gates: [
+        { x: 820, y: 0, width: 14, height: 472, sequence: ["C5", "D5", "E5"], color: "#85dfe2" }
+      ]
+    },
+    2: {
+      platforms: [
+        { x: 0, y: 472, width: 350, type: "solid", material: "obsidian" },
+        { x: 410, y: 472, width: 270, type: "solid", material: "obsidian" },
+        { x: 730, y: 472, width: 230, type: "solid", material: "obsidian" },
+        { x: 30, y: 420, width: 125, type: "landing", material: "obsidian-glass", dropThrough: true },
+        { x: 165, y: 378, width: 110, type: "walkway", material: "volcanic-glass", dropThrough: true },
+        { x: 88, y: 328, width: 100, type: "fragile", material: "deep-glass", dropThrough: true, fragile: true },
+        { x: 415, y: 420, width: 100, type: "elevated", material: "volcanic-glass", dropThrough: true },
+        { x: 510, y: 378, width: 115, type: "fragile", material: "deep-glass", dropThrough: true, fragile: true },
+        { x: 610, y: 425, width: 70, type: "walkway", material: "volcanic-glass", dropThrough: true },
+        { x: 740, y: 420, width: 105, type: "elevated", material: "volcanic-glass", dropThrough: true },
+        { x: 820, y: 365, width: 100, type: "fragile", material: "deep-glass", dropThrough: true, fragile: true },
+        { x: 900, y: 420, width: 55, type: "landing", material: "obsidian-glass", dropThrough: true },
+        { x: 840, y: 305, width: 72, type: "walkway", material: "volcanic-glass", dropThrough: true }
+      ],
+      lavaPools: [
+        { x: 350, y: 472, width: 60, height: HEIGHT - 472 },
+        { x: 680, y: 472, width: 50, height: HEIGHT - 472 }
+      ],
+      bells: [
+        { x: 90, y: 405, note: "C5", frequency: 523.25, color: "#ffbc70", rgb: [255, 188, 112] },
+        { x: 218, y: 363, note: "D5", frequency: 587.33, color: "#78dfe0", rgb: [120, 223, 224] },
+        { x: 278, y: 455, note: "E5", frequency: 659.25, color: "#c49bff", rgb: [196, 155, 255] },
+        { x: 438, y: 455, note: "F5", frequency: 698.46, color: "#ff8eaa", rgb: [255, 142, 170] },
+        { x: 566, y: 363, note: "G5", frequency: 783.99, color: "#85e0a6", rgb: [133, 224, 166] },
+        { x: 650, y: 410, note: "A5", frequency: 880, color: "#f5d875", rgb: [245, 216, 117] }
+      ],
+      gates: [
+        { x: 380, y: 0, width: 14, height: 472, sequence: ["C5", "D5", "E5"], color: "#85dfe2" },
+        { x: 700, y: 0, width: 14, height: 472, sequence: ["F5", "G5", "A5"], color: "#f0a2ce" }
+      ]
+    }
+  };
 
   const platformStyles = {
     solid: {
@@ -40,21 +86,16 @@
       face: ["#34313a", "#191a23"],
       edge: "#e1b273",
       trim: "rgba(239, 191, 122, 0.3)"
+    },
+    fragile: {
+      face: ["#394050", "#171c2a"],
+      edge: "#b9a2ff",
+      trim: "rgba(181, 165, 255, 0.34)"
     }
   };
 
-  const lavaPools = [];
-
-  const bellSpots = [
-    { x: 225, y: 405, note: "C5", frequency: 523.25, color: "#ffbc70", rgb: [255, 188, 112] },
-    { x: 465, y: 385, note: "D5", frequency: 587.33, color: "#78dfe0", rgb: [120, 223, 224] },
-    { x: 685, y: 405, note: "E5", frequency: 659.25, color: "#c49bff", rgb: [196, 155, 255] }
-  ];
   const chordWindow = 10;
   const gateOpeningDuration = 0.85;
-  const acousticGates = [
-    { x: 820, y: 0, width: 14, height: 472, sequence: ["C5", "D5", "E5"], color: "#85dfe2" }
-  ];
   const tutorialPages = [
     {
       title: "Walk the quarry",
@@ -115,7 +156,7 @@
     animation: "idle",
     animationTime: 0,
     dropThroughTimer: 0,
-    groundedPlatform: platforms[0]
+    groundedPlatform: null
   };
 
   const keys = new Set();
@@ -146,11 +187,13 @@
     { x: 548, y: 374, height: 46, width: 22 },
     { x: 935, y: 315, height: 55, width: 28 }
   ];
-  const obstacles = [];
-  const solidPlatformColliders = platforms
-    .filter((platform) => platform.type === "solid")
-    .map((platform) => ({ x: platform.x, y: platform.y, width: platform.width, height: HEIGHT - platform.y }));
-  const solidColliders = [...solidPlatformColliders, ...obstacles, ...acousticGates];
+  let currentLevel = 1;
+  let platforms = [];
+  let lavaPools = [];
+  let bellSpots = [];
+  let acousticGates = [];
+  let obstacles = [];
+  let solidColliders = [];
   let bells = [];
   let strikeHistory = [];
   let state = "title";
@@ -165,7 +208,35 @@
   let messageTimer = 0;
   let message = "";
 
+  function configureLevel() {
+    const layout = levelLayouts[currentLevel];
+    platforms = layout.platforms.map((platform) => ({
+      ...platform,
+      state: "intact",
+      crackTimer: 0
+    }));
+    lavaPools = layout.lavaPools;
+    bellSpots = layout.bells;
+    acousticGates = layout.gates.map((gate) => ({
+      ...gate,
+      sequence: [...gate.sequence],
+      openingAt: null,
+      opened: false,
+      progress: 0,
+      sequenceStartedAt: null
+    }));
+    obstacles = [];
+    solidColliders = [
+      ...platforms
+        .filter((platform) => platform.type === "solid")
+        .map((platform) => ({ x: platform.x, y: platform.y, width: platform.width, height: HEIGHT - platform.y })),
+      ...obstacles,
+      ...acousticGates
+    ];
+  }
+
   function resetGame() {
+    configureLevel();
     keys.clear();
     jumpRequested = false;
     dropRequested = false;
@@ -208,13 +279,24 @@
   }
 
   function startGame(isRetry) {
+    return startLevel(currentLevel, isRetry);
+  }
+
+  function startLevel(level, isRetry) {
     const retries = retryCount + Number(Boolean(isRetry));
+    currentLevel = level;
     initializeAudio();
     resetGame();
     retryCount = retries;
     state = "playing";
-    message = "Follow the ledges and ring C5, D5, then E5.";
+    message = currentLevel === 1
+      ? "Follow the ledges and ring C5, D5, then E5."
+      : "Echoing Rift: C5-D5-E5, then F5-G5-A5.";
     messageTimer = 5;
+  }
+
+  function continueAfterWin() {
+    startLevel(currentLevel === 1 ? 2 : 1, false);
   }
 
   function startTutorial() {
@@ -283,15 +365,11 @@
       return;
     }
     if (state === "won") {
-      state = "level2";
+      continueAfterWin();
       return;
     }
     if (state === "lost") {
       startGame(true);
-      return;
-    }
-    if (state === "level2") {
-      startGame();
       return;
     }
     if (state === "playing") jumpRequested = true;
@@ -309,7 +387,7 @@
     }
     if (state === "tutorial") {
       if (key === "escape") {
-        startGame();
+        startLevel(1, false);
         return;
       }
       if (key === "arrowleft") {
@@ -323,16 +401,11 @@
       return;
     }
     if (state === "won") {
-      if (key === "enter" || key === " ") state = "level2";
+      if (key === "enter" || key === " ") continueAfterWin();
       return;
     }
     if (state === "lost") {
       if (key === "enter" || key === " ") startGame(true);
-      return;
-    }
-    if (state === "level2") {
-      if (key === "escape") state = "won";
-      else if (key === "enter" || key === " ") startGame();
       return;
     }
     if (key === "escape" || key === "p") {
@@ -626,6 +699,11 @@
   }
 
   function drawBackground() {
+    if (currentLevel === 2) {
+      drawDeepQuarryBackground();
+      return;
+    }
+
     const sky = ctx.createLinearGradient(0, 0, 0, HEIGHT);
     sky.addColorStop(0, "#11121e");
     sky.addColorStop(0.48, "#241b2a");
@@ -642,6 +720,105 @@
     for (const crystal of crystalFormations) drawCrystalFormation(crystal);
     drawFloatingParticles();
     drawAtmosphericHaze();
+  }
+
+  function drawDeepQuarryBackground() {
+    const sky = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+    sky.addColorStop(0, "#090e1b");
+    sky.addColorStop(0.5, "#17192b");
+    sky.addColorStop(1, "#38202b");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    drawLightPool(490, 260, 390, "rgba(91, 104, 190, 0.16)");
+    drawLightPool(184, 382, 250, "rgba(255, 82, 43, 0.11)");
+    drawLightPool(785, 398, 260, "rgba(189, 70, 105, 0.12)");
+    drawDeepMountainRidges();
+    drawDeepCaldera();
+    drawQuarrySeams();
+    drawCrystalFormation({ x: 122, y: 390, height: 74, width: 35 });
+    drawCrystalFormation({ x: 468, y: 367, height: 88, width: 41 });
+    drawCrystalFormation({ x: 844, y: 380, height: 69, width: 32 });
+    drawFloatingParticles();
+    drawAtmosphericHaze();
+  }
+
+  function drawDeepMountainRidges() {
+    const farCliff = [
+      [0, 342], [52, 263], [103, 302], [165, 188], [224, 273], [296, 231],
+      [355, 310], [420, 192], [482, 278], [536, 216], [604, 154], [670, 279],
+      [729, 210], [794, 283], [865, 171], [924, 248], [960, 222]
+    ];
+    const nearCliff = [
+      [0, 400], [63, 337], [126, 374], [196, 289], [264, 360], [322, 281],
+      [389, 366], [455, 315], [524, 376], [589, 268], [656, 349], [723, 292],
+      [791, 372], [854, 310], [920, 269], [960, 313]
+    ];
+    ctx.fillStyle = "#141827";
+    ctx.beginPath();
+    ctx.moveTo(farCliff[0][0], farCliff[0][1]);
+    for (let index = 1; index < farCliff.length; index += 1) {
+      ctx.lineTo(farCliff[index][0], farCliff[index][1]);
+    }
+    ctx.lineTo(WIDTH, HEIGHT);
+    ctx.lineTo(0, HEIGHT);
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(136, 154, 194, 0.16)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(farCliff[0][0], farCliff[0][1]);
+    for (let index = 1; index < farCliff.length; index += 1) {
+      ctx.lineTo(farCliff[index][0], farCliff[index][1]);
+    }
+    ctx.stroke();
+
+    const nearShade = ctx.createLinearGradient(0, 275, 0, HEIGHT);
+    nearShade.addColorStop(0, "#282239");
+    nearShade.addColorStop(1, "#11151f");
+    ctx.fillStyle = nearShade;
+    ctx.beginPath();
+    ctx.moveTo(nearCliff[0][0], nearCliff[0][1]);
+    for (let index = 1; index < nearCliff.length; index += 1) {
+      ctx.lineTo(nearCliff[index][0], nearCliff[index][1]);
+    }
+    ctx.lineTo(WIDTH, HEIGHT);
+    ctx.lineTo(0, HEIGHT);
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(173, 131, 166, 0.2)";
+    ctx.beginPath();
+    ctx.moveTo(nearCliff[0][0], nearCliff[0][1]);
+    for (let index = 1; index < nearCliff.length; index += 1) {
+      ctx.lineTo(nearCliff[index][0], nearCliff[index][1]);
+    }
+    ctx.stroke();
+  }
+
+  function drawDeepCaldera() {
+    const pulse = 0.82 + Math.sin(elapsed * 1.1) * 0.08;
+    ctx.save();
+    ctx.globalAlpha = pulse;
+    const halo = ctx.createRadialGradient(492, 218, 18, 492, 218, 116);
+    halo.addColorStop(0, "rgba(255, 122, 67, 0.29)");
+    halo.addColorStop(0.58, "rgba(202, 70, 76, 0.1)");
+    halo.addColorStop(1, "rgba(91, 83, 151, 0)");
+    ctx.fillStyle = halo;
+    ctx.fillRect(360, 85, 265, 265);
+    ctx.fillStyle = "#111522";
+    ctx.beginPath();
+    ctx.ellipse(492, 219, 52, 43, -0.08, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 150, 100, 0.44)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(492, 219, 61, 50, -0.08, 0, Math.PI * 2);
+    ctx.stroke();
+    drawLavaCrack([[490, 179], [498, 196], [487, 211], [497, 226], [486, 250]], 3, 0.72);
+    ctx.restore();
+
+    drawLavaCrack([[161, 303], [171, 318], [164, 330], [174, 344]], 2, 0.32);
+    drawLavaCrack([[776, 294], [766, 308], [773, 323], [763, 339]], 2, 0.3);
   }
 
   function drawLightPool(x, y, radius, color) {
@@ -1304,19 +1481,23 @@
   }
 
   function drawHud() {
+    const hasTwoBellRows = currentLevel === 2;
+    const hudWidth = 350;
+    const hudHeight = hasTwoBellRows ? 181 : 145;
+    const hudRight = 18 + hudWidth - 14;
     ctx.fillStyle = "rgba(8, 10, 18, 0.48)";
-    ctx.fillRect(18, 17, 350, 145);
+    ctx.fillRect(18, 17, hudWidth, hudHeight);
     ctx.strokeStyle = "rgba(221, 210, 187, 0.2)";
-    ctx.strokeRect(18.5, 17.5, 349, 144);
+    ctx.strokeRect(18.5, 17.5, hudWidth - 1, hudHeight - 1);
     ctx.fillStyle = "#c8b58c";
     ctx.font = "10px 'DM Mono', monospace";
     ctx.textAlign = "left";
-    ctx.fillText("LEVEL 1 · QUIET QUARRY", 30, 34);
+    ctx.fillText(currentLevel === 1 ? "LEVEL 1 · QUIET QUARRY" : "LEVEL 2 · ECHOING RIFT", 30, 34);
     ctx.fillStyle = "#eee5d3";
     ctx.fillText(`SCORE ${String(score).padStart(4, "0")}`, 30, 54);
     ctx.fillStyle = "#c8b58c";
     ctx.textAlign = "right";
-    ctx.fillText(`RETRIES ${String(retryCount).padStart(2, "0")}`, 354, 54);
+    ctx.fillText(`RETRIES ${String(retryCount).padStart(2, "0")}`, hudRight, 54);
 
     ctx.textAlign = "left";
     ctx.fillStyle = "#a9abb8";
@@ -1324,41 +1505,53 @@
     ctx.fillText("BELLS", 30, 76);
     for (let index = 0; index < bells.length; index += 1) {
       const bell = bells[index];
-      const x = 82 + index * 88;
+      const column = hasTwoBellRows ? index % 3 : index;
+      const row = hasTwoBellRows ? Math.floor(index / 3) : 0;
+      const x = 82 + column * 88;
+      const y = 76 + row * 18;
       ctx.fillStyle = bell.collected ? bell.color : bell.proximity > 0.3 ? "#d9c08f" : "#6f7180";
       ctx.beginPath();
-      ctx.arc(x + 3, 73, 3, 0, Math.PI * 2);
+      ctx.arc(x + 3, y - 3, 3, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = bell.collected ? "#eee5d3" : "#a9abb8";
       const bellStatus = bell.collected ? "RUNG" : bell.proximity > 0.3 ? "NEAR" : "WAIT";
-      ctx.fillText(`${bell.note} ${bellStatus}`, x + 11, 76);
+      ctx.fillText(`${bell.note} ${bellStatus}`, x + 11, y);
     }
 
     const currentBell = bells.find((bell) => bell.note === currentPitch);
+    const pitchY = hasTwoBellRows ? 116 : 98;
+    const chordY = pitchY + 22;
+    const gateY = chordY + 22;
     ctx.fillStyle = "#a9abb8";
-    ctx.fillText("PITCH", 30, 98);
+    ctx.fillText("PITCH", 30, pitchY);
     ctx.fillStyle = currentBell ? currentBell.color : "#eee5d3";
-    ctx.fillText(currentPitch, 82, 98);
+    ctx.fillText(currentPitch, 82, pitchY);
 
-    const gate = acousticGates[0];
+    const activeGateIndex = acousticGates.findIndex((gate) => !gate.opened);
+    const gateIndex = activeGateIndex === -1 ? acousticGates.length - 1 : activeGateIndex;
+    const gate = acousticGates[gateIndex];
     ctx.fillStyle = "#a9abb8";
-    ctx.fillText("CHORD", 30, 120);
+    ctx.fillText("CHORD", 30, chordY);
     ctx.fillStyle = "#d8d1c3";
-    ctx.fillText(gate.sequence.join(" > "), 82, 120);
+    ctx.fillText(gate.sequence.join(" > "), 82, chordY);
     for (let index = 0; index < gate.sequence.length; index += 1) {
       ctx.fillStyle = index < gate.progress ? gate.color : "rgba(194, 198, 208, 0.2)";
-      ctx.fillRect(229 + index * 29, 112, 21, 9);
+      ctx.fillRect(229 + index * 29, chordY - 8, 21, 9);
     }
     ctx.textAlign = "right";
     ctx.fillStyle = "#eee5d3";
-    ctx.fillText(`${gate.progress}/${gate.sequence.length}`, 349, 120);
+    ctx.fillText(`${gate.progress}/${gate.sequence.length}`, 349, chordY);
 
     const gateStatus = gate.opened ? "OPEN" : gate.openingAt !== null ? "OPENING" : "LOCKED";
     ctx.textAlign = "left";
     ctx.fillStyle = "#a9abb8";
-    ctx.fillText("GATE", 30, 142);
+    ctx.fillText(
+      currentLevel === 2 ? `GATE ${gateIndex + 1}/${acousticGates.length}` : "GATE",
+      30,
+      gateY
+    );
     ctx.fillStyle = gate.opened ? "#d7e8d1" : gate.openingAt !== null ? "#fff0c8" : gate.color;
-    ctx.fillText(gateStatus, 82, 142);
+    ctx.fillText(gateStatus, currentLevel === 2 ? 112 : 82, gateY);
 
     if (messageTimer > 0) {
       ctx.textAlign = "center";
@@ -1389,14 +1582,12 @@
     ctx.fillStyle = "rgba(231, 220, 196, 0.56)";
     ctx.font = "10px 'DM Mono', monospace";
     const controls = state === "won"
-      ? "ENTER OR BUTTON · CONTINUE TO LEVEL 2"
+      ? currentLevel === 1 ? "ENTER OR BUTTON · CONTINUE TO LEVEL 2" : "ENTER OR BUTTON · RETURN TO LEVEL 1"
       : state === "lost"
-        ? "ENTER OR BUTTON · RETRY LEVEL 1"
-        : state === "level2"
-          ? "ENTER OR BUTTON · RETURN TO LEVEL 1 · ESC BACK"
-          : state === "paused"
-            ? "ESC OR P TO RESUME"
-            : "A / D OR ← / → MOVE    W / ↑ / SPACE JUMP    S / ↓ DROP    ESC PAUSE";
+        ? `ENTER OR BUTTON · RETRY LEVEL ${currentLevel}`
+        : state === "paused"
+          ? "ESC OR P TO RESUME"
+          : "A / D OR ← / → MOVE    W / ↑ / SPACE JUMP    S / ↓ DROP    ESC PAUSE";
     ctx.fillText(controls, WIDTH / 2, 369);
   }
 
@@ -1523,14 +1714,19 @@
     } else if (state === "paused") {
       drawOverlay("A held breath", "The night waits where you left it.", "PRESS  ESC  OR  P  TO RESUME");
     } else if (state === "won") {
-      drawOverlay("The night sings", `Level complete · score ${score}`, "CHORD COMPLETE · GATE OPEN");
-      drawEndScreenButton("CONTINUE TO LEVEL 2");
+      drawOverlay(
+        currentLevel === 1 ? "The night sings" : "The rift answers",
+        `Level ${currentLevel} complete · score ${score}`,
+        "ALL CHORD GATES OPEN"
+      );
+      drawEndScreenButton(currentLevel === 1 ? "CONTINUE TO LEVEL 2" : "RETURN TO LEVEL 1");
     } else if (state === "lost") {
-      drawOverlay("A chord unmade", "The sequence timed out before the gate opened.", `RETRIES ${retryCount} · PRESS ENTER TO RETRY`);
-      drawEndScreenButton("RETRY LEVEL 1");
-    } else if (state === "level2") {
-      drawOverlay("Level 2", "A new quarry is coming soon.", "PRESS ENTER TO RESTART LEVEL 1 · ESC TO RETURN");
-      drawEndScreenButton("RETURN TO LEVEL 1");
+      drawOverlay(
+        "A chord unmade",
+        "The sequence timed out before the gate opened.",
+        `RETRIES ${retryCount} · PRESS ENTER TO RETRY LEVEL ${currentLevel}`
+      );
+      drawEndScreenButton(`RETRY LEVEL ${currentLevel}`);
     }
   }
 
@@ -1567,11 +1763,9 @@
     }
     const { x, y } = canvasPointerPosition(event);
     if (state === "won") {
-      if (containsPoint(endScreenButton, x, y)) state = "level2";
+      if (containsPoint(endScreenButton, x, y)) continueAfterWin();
     } else if (state === "lost") {
       if (containsPoint(endScreenButton, x, y)) startGame(true);
-    } else if (state === "level2") {
-      if (containsPoint(endScreenButton, x, y)) startGame();
     } else if (state === "title") {
       startTutorial();
     } else if (state === "playing") {
