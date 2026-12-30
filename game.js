@@ -8,6 +8,7 @@
   const GRAVITY = 1550;
   const MOVE_SPEED = 285;
   const JUMP_SPEED = 610;
+  const fragileWarningDuration = 1.1;
 
   const platforms = [
     { x: 0, y: 472, width: 212, type: "solid", material: "obsidian" },
@@ -15,9 +16,25 @@
     { x: 510, y: 472, width: 165, type: "solid", material: "obsidian" },
     { x: 755, y: 472, width: 205, type: "solid", material: "obsidian" },
     { x: 230, y: 400, width: 135, type: "landing", material: "obsidian-glass", dropThrough: true },
-    { x: 400, y: 344, width: 112, type: "walkway", material: "volcanic-glass", dropThrough: true },
+    {
+      x: 400,
+      y: 344,
+      width: 112,
+      type: "walkway",
+      material: "volcanic-glass",
+      dropThrough: true,
+      fragile: true
+    },
     { x: 590, y: 294, width: 145, type: "elevated", material: "volcanic-glass", dropThrough: true },
-    { x: 720, y: 370, width: 140, type: "walkway", material: "obsidian-glass", dropThrough: true }
+    {
+      x: 720,
+      y: 370,
+      width: 140,
+      type: "walkway",
+      material: "obsidian-glass",
+      dropThrough: true,
+      fragile: true
+    }
   ];
 
   const platformStyles = {
@@ -153,6 +170,11 @@
     player.animationTime = 0;
     player.dropThroughTimer = 0;
     player.groundedPlatform = platforms[0];
+    for (const platform of platforms) {
+      if (!platform.fragile) continue;
+      platform.state = "intact";
+      platform.crackTimer = 0;
+    }
     bells = bellSpots.map((bell) => ({
       ...bell,
       collected: false,
@@ -271,6 +293,7 @@
     if (messageTimer > 0) messageTimer -= dt;
     refreshGateProgress();
     if (state !== "playing") return;
+    updateFragilePlatforms(dt);
     player.dropThroughTimer = Math.max(0, player.dropThroughTimer - dt);
 
     const movingLeft = keys.has("arrowleft") || keys.has("a");
@@ -310,6 +333,7 @@
       const currentBottom = player.y + player.height;
       let landingPlatform = null;
       for (const platform of platforms) {
+        if (platform.state === "gone") continue;
         if (platform.dropThrough && player.dropThroughTimer > 0) continue;
         const overlapsPlatform = player.x + player.width > platform.x &&
           player.x < platform.x + platform.width;
@@ -331,6 +355,10 @@
         player.vy = 0;
         player.grounded = true;
         player.groundedPlatform = landingPlatform;
+        if (landingPlatform.fragile && landingPlatform.state === "intact") {
+          landingPlatform.state = "cracking";
+          landingPlatform.crackTimer = fragileWarningDuration;
+        }
       }
     } else {
       for (const collider of solidColliders) {
@@ -430,6 +458,14 @@
       if (gate.openingAt !== null && elapsed - gate.openingAt >= gateOpeningDuration) {
         gate.opened = true;
       }
+    }
+  }
+
+  function updateFragilePlatforms(dt) {
+    for (const platform of platforms) {
+      if (platform.state !== "cracking") continue;
+      platform.crackTimer = Math.max(0, platform.crackTimer - dt);
+      if (platform.crackTimer === 0) platform.state = "gone";
     }
   }
 
@@ -680,6 +716,7 @@
 
   function drawPlatforms() {
     for (const platform of platforms) {
+      if (platform.state === "gone") continue;
       const style = platformStyles[platform.type];
       const rock = ctx.createLinearGradient(0, platform.y, 0, HEIGHT);
       rock.addColorStop(0, style.face[0]);
@@ -736,7 +773,35 @@
         ctx.stroke();
       }
       ctx.restore();
+      if (platform.fragile) drawPlatformCleavage(platform);
     }
+  }
+
+  function drawPlatformCleavage(platform) {
+    const progress = platform.state === "cracking"
+      ? 1 - platform.crackTimer / fragileWarningDuration
+      : 0;
+    const pulse = 0.72 + (Math.sin(elapsed * (8 + progress * 18)) + 1) * 0.14;
+    const centerX = platform.x + platform.width * 0.53;
+    const spread = 8 + progress * platform.width * 0.23;
+    const depth = 5 + progress * 26;
+    ctx.save();
+    ctx.globalAlpha = platform.state === "cracking" ? 0.45 + pulse * 0.5 : 0.34;
+    ctx.strokeStyle = platform.state === "cracking" ? "#ffd08b" : "#b7e6f0";
+    ctx.shadowColor = platform.state === "cracking" ? "#ff8c56" : "#8bd5e6";
+    ctx.shadowBlur = progress * 9;
+    ctx.lineWidth = 1 + progress;
+    ctx.beginPath();
+    ctx.moveTo(centerX, platform.y);
+    ctx.lineTo(centerX - 3, platform.y + depth * 0.35);
+    ctx.lineTo(centerX + 2, platform.y + depth * 0.62);
+    ctx.lineTo(centerX - 1, platform.y + depth);
+    ctx.moveTo(centerX - 2, platform.y + depth * 0.4);
+    ctx.lineTo(centerX - spread, platform.y + depth * 0.72);
+    ctx.moveTo(centerX + 1, platform.y + depth * 0.6);
+    ctx.lineTo(centerX + spread, platform.y + depth);
+    ctx.stroke();
+    ctx.restore();
   }
 
   function drawLavaPools() {
