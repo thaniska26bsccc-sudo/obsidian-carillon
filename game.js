@@ -14,10 +14,10 @@
     { x: 275, y: 472, width: 170, type: "solid", material: "obsidian" },
     { x: 510, y: 472, width: 165, type: "solid", material: "obsidian" },
     { x: 755, y: 472, width: 205, type: "solid", material: "obsidian" },
-    { x: 230, y: 400, width: 135, type: "landing", material: "obsidian-glass" },
-    { x: 400, y: 344, width: 112, type: "walkway", material: "volcanic-glass" },
-    { x: 590, y: 294, width: 145, type: "elevated", material: "volcanic-glass" },
-    { x: 720, y: 370, width: 140, type: "walkway", material: "obsidian-glass" }
+    { x: 230, y: 400, width: 135, type: "landing", material: "obsidian-glass", dropThrough: true },
+    { x: 400, y: 344, width: 112, type: "walkway", material: "volcanic-glass", dropThrough: true },
+    { x: 590, y: 294, width: 145, type: "elevated", material: "volcanic-glass", dropThrough: true },
+    { x: 720, y: 370, width: 140, type: "walkway", material: "obsidian-glass", dropThrough: true }
   ];
 
   const platformStyles = {
@@ -42,6 +42,12 @@
       trim: "rgba(239, 191, 122, 0.3)"
     }
   };
+
+  const lavaPools = [
+    { x: 212, y: 493, width: 63, height: 47 },
+    { x: 445, y: 493, width: 65, height: 47 },
+    { x: 675, y: 493, width: 80, height: 47 }
+  ];
 
   const bellSpots = [
     { x: 308, y: 365 },
@@ -88,15 +94,33 @@
     [787, 377], [852, 321], [919, 278], [960, 316]
   ];
   const crystalFormations = [
-    { x: 174, y: 471, height: 45, width: 23 },
     { x: 378, y: 466, height: 53, width: 25 },
     { x: 476, y: 470, height: 40, width: 22 },
     { x: 691, y: 468, height: 58, width: 28 },
-    { x: 747, y: 369, height: 40, width: 20 },
     { x: 88, y: 392, height: 48, width: 25 },
     { x: 548, y: 374, height: 46, width: 22 },
     { x: 935, y: 315, height: 55, width: 28 }
   ];
+  const obstacles = [
+    {
+      x: 162,
+      y: 438,
+      width: 24,
+      height: 34,
+      crystal: { x: 174, y: 472, height: 45, width: 23 }
+    },
+    {
+      x: 738,
+      y: 343,
+      width: 20,
+      height: 27,
+      crystal: { x: 748, y: 370, height: 40, width: 20 }
+    }
+  ];
+  const solidPlatformColliders = platforms
+    .filter((platform) => platform.type === "solid")
+    .map((platform) => ({ x: platform.x, y: platform.y, width: platform.width, height: HEIGHT - platform.y }));
+  const solidColliders = [...solidPlatformColliders, ...obstacles];
   let bells = [];
   let state = "title";
   let jumpRequested = false;
@@ -128,6 +152,23 @@
   function startGame() {
     resetGame();
     state = "playing";
+  }
+
+  function respawnPlayer(reason) {
+    player.x = 62;
+    player.y = 426;
+    player.vx = 0;
+    player.vy = 0;
+    player.grounded = true;
+    player.facing = 1;
+    player.animation = "idle";
+    player.animationTime = 0;
+    player.dropThroughTimer = 0;
+    player.groundedPlatform = platforms[0];
+    jumpRequested = false;
+    dropRequested = false;
+    message = reason;
+    messageTimer = 2.2;
   }
 
   function requestJump() {
@@ -165,7 +206,7 @@
 
     keys.add(key);
     if (["arrowdown", "s"].includes(key) && !event.repeat && state === "playing" &&
-      player.grounded && player.groundedPlatform && player.groundedPlatform.type !== "solid") {
+      player.grounded && player.groundedPlatform && player.groundedPlatform.dropThrough) {
       dropRequested = true;
     }
     if (["arrowup", "w", " "].includes(key) && !event.repeat) requestJump();
@@ -189,6 +230,7 @@
     if (jumpRequested && player.grounded) {
       player.vy = -JUMP_SPEED;
       player.grounded = false;
+      player.groundedPlatform = null;
     }
     jumpRequested = false;
     if (dropRequested && player.grounded) {
@@ -204,35 +246,32 @@
     const previousBottom = player.y + player.height;
     player.x += player.vx * dt;
     player.x = Math.max(0, Math.min(WIDTH - player.width, player.x));
-    for (const platform of platforms) {
-      if (platform.type !== "solid") continue;
-      const verticalOverlap = previousY < HEIGHT && previousY + player.height > platform.y;
-      if (!verticalOverlap) continue;
-
-      if (player.vx > 0 && previousX < platform.x &&
-        player.x + player.width > platform.x) {
-        player.x = platform.x - player.width;
-        player.vx = 0;
-      } else if (player.vx < 0 && previousX + player.width > platform.x + platform.width &&
-        player.x < platform.x + platform.width) {
-        player.x = platform.x + platform.width;
-        player.vx = 0;
-      }
+    for (const collider of solidColliders) {
+      resolveHorizontalCollision(collider, previousX, previousY);
     }
     player.vy += GRAVITY * dt;
     player.y += player.vy * dt;
     player.grounded = false;
     player.groundedPlatform = null;
 
-    if (player.vy >= 0 && player.dropThroughTimer === 0) {
+    if (player.vy >= 0) {
       const currentBottom = player.y + player.height;
       let landingPlatform = null;
       for (const platform of platforms) {
+        if (platform.dropThrough && player.dropThroughTimer > 0) continue;
         const overlapsPlatform = player.x + player.width > platform.x &&
           player.x < platform.x + platform.width;
         if (overlapsPlatform && previousBottom <= platform.y && currentBottom >= platform.y &&
           (!landingPlatform || platform.y < landingPlatform.y)) {
           landingPlatform = platform;
+        }
+      }
+      for (const obstacle of obstacles) {
+        const overlapsObstacle = player.x + player.width > obstacle.x &&
+          player.x < obstacle.x + obstacle.width;
+        if (overlapsObstacle && previousBottom <= obstacle.y && currentBottom >= obstacle.y &&
+          (!landingPlatform || obstacle.y < landingPlatform.y)) {
+          landingPlatform = obstacle;
         }
       }
       if (landingPlatform) {
@@ -241,21 +280,24 @@
         player.grounded = true;
         player.groundedPlatform = landingPlatform;
       }
+    } else {
+      for (const collider of solidColliders) {
+        const colliderBottom = collider.y + collider.height;
+        const overlapsCollider = player.x + player.width > collider.x &&
+          player.x < collider.x + collider.width;
+        if (overlapsCollider && previousY >= colliderBottom && player.y < colliderBottom) {
+          player.y = colliderBottom;
+          player.vy = 0;
+          break;
+        }
+      }
     }
 
-    if (player.y > HEIGHT - player.height) {
-      player.x = 62;
-      player.y = 426;
-      player.vx = 0;
-      player.vy = 0;
-      player.grounded = true;
-      player.animation = "idle";
-      player.animationTime = 0;
-      player.dropThroughTimer = 0;
-      player.groundedPlatform = platforms[0];
-      message = "The dark returns you to the beginning.";
-      messageTimer = 2.2;
-    }
+    const hitLava = lavaPools.some((pool) =>
+      overlaps(player.x, player.y, player.width, player.height, pool.x, pool.y, pool.width, pool.height)
+    );
+    if (hitLava) respawnPlayer("Lava flares beneath you; you return to solid ground.");
+    else if (player.y > HEIGHT - player.height) respawnPlayer("The dark returns you to the beginning.");
 
     player.y = Math.max(0, player.y);
     const nextAnimation = !player.grounded
@@ -268,7 +310,17 @@
     }
 
     for (const bell of bells) {
-      if (!bell.collected && overlaps(player.x, player.y, player.width, player.height, bell.x - 12, bell.y - 16, 24, 32)) {
+      const bob = Math.sin(elapsed * 2.7 + bell.x) * 3;
+      if (!bell.collected && overlaps(
+        player.x,
+        player.y,
+        player.width,
+        player.height,
+        bell.x - 11,
+        bell.y + bob - 15,
+        22,
+        22
+      )) {
         bell.collected = true;
         message = "A clear note joins the night.";
         messageTimer = 1.5;
@@ -276,7 +328,7 @@
     }
 
     const allBellsCollected = bells.every((bell) => bell.collected);
-    const atExit = overlaps(player.x, player.y, player.width, player.height, 886, 414, 52, 58);
+    const atExit = overlaps(player.x, player.y, player.width, player.height, 887, 411, 48, 59);
     if (atExit && allBellsCollected) state = "won";
     else if (atExit && messageTimer <= 0) {
       message = "The carillon needs every bell.";
@@ -286,6 +338,24 @@
 
   function overlaps(ax, ay, aw, ah, bx, by, bw, bh) {
     return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+  }
+
+  function resolveHorizontalCollision(collider, previousX, previousY) {
+    const verticalOverlap = previousY < collider.y + collider.height &&
+      previousY + player.height > collider.y;
+    if (!verticalOverlap) return;
+
+    const overlapsHorizontally = player.x < collider.x + collider.width &&
+      player.x + player.width > collider.x;
+    if (!overlapsHorizontally) return;
+
+    if (player.vx > 0 && previousX < collider.x) {
+      player.x = collider.x - player.width;
+      player.vx = 0;
+    } else if (player.vx < 0 && previousX + player.width > collider.x + collider.width) {
+      player.x = collider.x + collider.width;
+      player.vx = 0;
+    }
   }
 
   function drawBackground() {
@@ -572,6 +642,44 @@
     }
   }
 
+  function drawLavaPools() {
+    for (const pool of lavaPools) {
+      const centerX = pool.x + pool.width / 2;
+      const pulse = 0.78 + (Math.sin(elapsed * 3 + pool.x) + 1) * 0.11;
+      const glow = ctx.createRadialGradient(centerX, pool.y + 15, 2, centerX, pool.y + 20, pool.width);
+      glow.addColorStop(0, `rgba(255, 104, 42, ${pulse * 0.62})`);
+      glow.addColorStop(1, "rgba(255, 75, 35, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(pool.x - 18, pool.y - 15, pool.width + 36, pool.height + 15);
+
+      const lava = ctx.createLinearGradient(0, pool.y, 0, HEIGHT);
+      lava.addColorStop(0, "#ff9a4f");
+      lava.addColorStop(0.18, "#ef4d2b");
+      lava.addColorStop(1, "#6e2029");
+      ctx.fillStyle = lava;
+      ctx.beginPath();
+      ctx.moveTo(pool.x, pool.y + 9);
+      ctx.lineTo(pool.x + pool.width * 0.23, pool.y + 4 + Math.sin(elapsed * 2 + pool.x) * 2);
+      ctx.lineTo(pool.x + pool.width * 0.5, pool.y + 8);
+      ctx.lineTo(pool.x + pool.width * 0.76, pool.y + 3 + Math.sin(elapsed * 2.4 + pool.x) * 2);
+      ctx.lineTo(pool.x + pool.width, pool.y + 7);
+      ctx.lineTo(pool.x + pool.width, HEIGHT);
+      ctx.lineTo(pool.x, HEIGHT);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255, 203, 125, 0.72)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(pool.x + 5, pool.y + 10);
+      ctx.quadraticCurveTo(centerX, pool.y + 3, pool.x + pool.width - 5, pool.y + 9);
+      ctx.stroke();
+    }
+  }
+
+  function drawObstacles() {
+    for (const obstacle of obstacles) drawCrystalFormation(obstacle.crystal);
+  }
+
   function drawBell(bell) {
     if (bell.collected) return;
     const bob = Math.sin(elapsed * 2.7 + bell.x) * 3;
@@ -845,7 +953,9 @@
 
   function render() {
     drawBackground();
+    drawLavaPools();
     drawPlatforms();
+    drawObstacles();
     drawExit();
     for (const bell of bells) drawBell(bell);
     drawPlayer();
