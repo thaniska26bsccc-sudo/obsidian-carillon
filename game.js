@@ -70,8 +70,8 @@
     {
       title: "Strike the bells",
       lines: [
-        "Walk into a bell to ring it. Each bell strikes once when touched.",
-        "Follow the three bells from left to right along the path."
+        "Walk into a bell to collect and ring it the first time.",
+        "Press the E key near a collected bell to strike it again."
       ]
     },
     {
@@ -85,7 +85,7 @@
       title: "Play the harmonic chord",
       lines: [
         "In this quarry, the chord is made by playing notes in sequence.",
-        "Strike C5, then D5, then E5 in order within ten seconds."
+        "Strike C5, D5, E5 in order within ten seconds; use E to retry."
       ]
     },
     {
@@ -182,7 +182,8 @@
       collected: false,
       state: "dormant",
       proximity: 0,
-      activatedAt: 0
+      activatedAt: 0,
+      lastStrikeAt: -Infinity
     }));
     strikeHistory = [];
     for (const gate of acousticGates) {
@@ -309,6 +310,10 @@
     }
     if (state === "won" && (key === "enter" || key === " ")) {
       startGame();
+      return;
+    }
+    if (state === "playing" && key === "e" && !event.repeat) {
+      ringNearestBell();
       return;
     }
 
@@ -445,21 +450,7 @@
         22
       )) {
         bell.collected = true;
-        bell.state = "activated";
-        bell.activatedAt = elapsed;
-        playBellTone(bell);
-        strikeHistory.push({ note: bell.note, time: elapsed });
-        refreshGateProgress();
-        const openedGate = acousticGates.find((gate) =>
-          gate.openingAt === elapsed && gate.progress === gate.sequence.length
-        );
-        if (openedGate) {
-          message = `The ${openedGate.sequence.join(" - ")} chord opens an acoustic gate.`;
-          messageTimer = 2.2;
-        } else {
-          message = `${bell.note} rings through the quarry.`;
-          messageTimer = 1.5;
-        }
+        strikeBell(bell);
       }
     }
 
@@ -494,6 +485,43 @@
       if (gate.openingAt !== null && elapsed - gate.openingAt >= gateOpeningDuration) {
         gate.opened = true;
       }
+    }
+  }
+
+  function ringNearestBell() {
+    const playerCenterX = player.x + player.width / 2;
+    const playerCenterY = player.y + player.height / 2;
+    let nearestBell = null;
+    let nearestDistance = Infinity;
+    for (const bell of bells) {
+      if (!bell.collected || elapsed - bell.lastStrikeAt < 0.3) continue;
+      const bob = Math.sin(elapsed * 2.7 + bell.x) * 3;
+      const distance = Math.hypot(playerCenterX - bell.x, playerCenterY - (bell.y + bob));
+      if (distance < nearestDistance) {
+        nearestBell = bell;
+        nearestDistance = distance;
+      }
+    }
+    if (nearestBell && nearestDistance <= 58) strikeBell(nearestBell);
+  }
+
+  function strikeBell(bell) {
+    if (elapsed - bell.lastStrikeAt < 0.3) return;
+    bell.state = "activated";
+    bell.activatedAt = elapsed;
+    bell.lastStrikeAt = elapsed;
+    playBellTone(bell);
+    strikeHistory.push({ note: bell.note, time: elapsed });
+    refreshGateProgress();
+    const openedGate = acousticGates.find((gate) =>
+      gate.openingAt === elapsed && gate.progress === gate.sequence.length
+    );
+    if (openedGate) {
+      message = `The ${openedGate.sequence.join(" - ")} chord opens an acoustic gate.`;
+      messageTimer = 2.2;
+    } else {
+      message = `${bell.note} rings through the quarry.`;
+      messageTimer = 1.5;
     }
   }
 
