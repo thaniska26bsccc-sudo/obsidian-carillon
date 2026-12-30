@@ -97,6 +97,8 @@
   };
 
   const chordWindow = 10;
+  const levelTwoMinStrikeGap = 0.35;
+  const levelTwoMaxStrikeGap = 1.4;
   const gateOpeningDuration = 0.85;
   const tutorialPages = [
     {
@@ -209,6 +211,7 @@
   let lastFrame = 0;
   let messageTimer = 0;
   let message = "";
+  let strikeFeedback = null;
 
   function configureLevel() {
     const layout = levelLayouts[currentLevel];
@@ -267,9 +270,12 @@
       proximity: 0,
       activatedAt: 0,
       lastStrikeAt: -Infinity,
+      feedbackKind: null,
+      feedbackAt: -Infinity,
       scoredForChord: false
     }));
     strikeHistory = [];
+    strikeFeedback = null;
     for (const gate of acousticGates) {
       gate.openingAt = null;
       gate.opened = false;
@@ -344,6 +350,49 @@
     volume.connect(audioContext.destination);
     oscillator.start(startTime);
     oscillator.stop(endTime);
+  }
+
+  function playStrikeCue(isSuccess) {
+    if (!audioContext || audioContext.state !== "running") return;
+    const now = audioContext.currentTime;
+    const frequencies = isSuccess ? [1046.5] : [164.81, 155.56];
+    for (let index = 0; index < frequencies.length; index += 1) {
+      const oscillator = audioContext.createOscillator();
+      const volume = audioContext.createGain();
+      const startTime = now + index * 0.035;
+      const endTime = startTime + (isSuccess ? 0.16 : 0.26);
+      oscillator.type = isSuccess ? "sine" : "triangle";
+      oscillator.frequency.setValueAtTime(frequencies[index], startTime);
+      volume.gain.setValueAtTime(0.0001, startTime);
+      volume.gain.exponentialRampToValueAtTime(isSuccess ? 0.035 : 0.055, startTime + 0.015);
+      volume.gain.exponentialRampToValueAtTime(0.0001, endTime);
+      oscillator.connect(volume);
+      volume.connect(audioContext.destination);
+      oscillator.start(startTime);
+      oscillator.stop(endTime);
+    }
+  }
+
+  function playChordSuccessCue(gate) {
+    if (!audioContext || audioContext.state !== "running") return;
+    const now = audioContext.currentTime;
+    gate.sequence.forEach((note, index) => {
+      const bell = bells.find((item) => item.note === note);
+      if (!bell) return;
+      const oscillator = audioContext.createOscillator();
+      const volume = audioContext.createGain();
+      const startTime = now + index * 0.07;
+      const endTime = startTime + 0.32;
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(bell.frequency, startTime);
+      volume.gain.setValueAtTime(0.0001, startTime);
+      volume.gain.exponentialRampToValueAtTime(0.045, startTime + 0.02);
+      volume.gain.exponentialRampToValueAtTime(0.0001, endTime);
+      oscillator.connect(volume);
+      volume.connect(audioContext.destination);
+      oscillator.start(startTime);
+      oscillator.stop(endTime);
+    });
   }
 
   function respawnPlayer(reason) {
@@ -443,11 +492,12 @@
     elapsed += dt;
     if (messageTimer > 0) messageTimer -= dt;
     if (state === "playing") {
-      if (chordAttemptExpired()) {
+      const timingWindowMissed = currentLevel === 2 && expireLevelTwoTimingWindow();
+      if (!timingWindowMissed && chordAttemptExpired()) {
         state = "lost";
         message = "The chord faded before the gate opened.";
         messageTimer = 0;
-      } else {
+      } else if (!timingWindowMissed && state === "playing") {
         refreshGateProgress();
       }
     }
@@ -592,6 +642,10 @@
   function refreshGateProgress() {
     strikeHistory = strikeHistory.filter((strike) => elapsed - strike.time <= chordWindow);
     for (const gate of acousticGates) {
+      if (gate.openingAt !== null) {
+        if (elapsed - gate.openingAt >= gateOpeningDuration) gate.opened = true;
+        continue;
+      }
       let progress = 0;
       const maxLength = Math.min(gate.sequence.length, strikeHistory.length);
       for (let length = 1; length <= maxLength; length += 1) {
@@ -609,9 +663,6 @@
       if (progress === gate.sequence.length && gate.openingAt === null && !gate.opened) {
         gate.openingAt = elapsed;
       }
-      if (gate.openingAt !== null && elapsed - gate.openingAt >= gateOpeningDuration) {
-        gate.opened = true;
-      }
     }
   }
 
@@ -622,13 +673,69 @@
     );
   }
 
+  function nextLockedGate() {
+    return acousticGates.find((gate) => !gate.opened && gate.openingAt === null) || null;
+  }
+
+  function levelTwoStrikeFailure(note) {
+    const gate = nextLockedGate();
+    if (!gate) return null;
+    const expectedNote = gate.sequence[gate.progress] || gate.sequence[0];
+    if (note !== expectedNote) return `WRONG NOTE · NEED ${expectedNote}`;
+    if (gate.progress === 0) return null;
+
+    const previousStrike = strikeHistory[strikeHistory.length - 1];
+    if (!previousStrike) return `BEAT MISSED · REPLAY ${gate.sequence[0]}`;
+    const gap = elapsed - previousStrike.time;
+    if (gap < levelTwoMinStrikeGap) return `TOO SOON · REPLAY ${gate.sequence[0]}`;
+    if (gap > levelTwoMaxStrikeGap) return `BEAT MISSED · REPLAY ${gate.sequence[0]}`;
+    return null;
+  }
+
+  function resetChordAttempt() {
+    strikeHistory = [];
+    for (const gate of acousticGates) {
+      if (gate.opened || gate.openingAt !== null) continue;
+      gate.progress = 0;
+      gate.sequenceStartedAt = null;
+    }
+  }
+
+  function showStrikeFeedback(kind, text, bell) {
+    strikeFeedback = { kind, text, at: elapsed };
+    if (bell) {
+      bell.feedbackKind = kind;
+      bell.feedbackAt = elapsed;
+    }
+    if (kind === "miss") {
+      message = text;
+      messageTimer = 1.8;
+      playStrikeCue(false);
+    } else {
+      playStrikeCue(true);
+    }
+  }
+
+  function expireLevelTwoTimingWindow() {
+    if (currentLevel !== 2) return false;
+    const gate = nextLockedGate();
+    if (!gate || gate.progress === 0) return false;
+    const lastStrike = strikeHistory[strikeHistory.length - 1];
+    if (!lastStrike || elapsed - lastStrike.time <= levelTwoMaxStrikeGap) return false;
+
+    const bell = bells.find((item) => item.note === lastStrike.note);
+    resetChordAttempt();
+    showStrikeFeedback("miss", `BEAT MISSED · REPLAY ${gate.sequence[0]}`, bell);
+    return true;
+  }
+
   function ringNearestBell() {
     const playerCenterX = player.x + player.width / 2;
     const playerCenterY = player.y + player.height / 2;
     let nearestBell = null;
     let nearestDistance = Infinity;
     for (const bell of bells) {
-      if (!bell.collected || elapsed - bell.lastStrikeAt < 0.3) continue;
+      if (!bell.collected || (currentLevel !== 2 && elapsed - bell.lastStrikeAt < 0.3)) continue;
       const bob = Math.sin(elapsed * 2.7 + bell.x) * 3;
       const distance = Math.hypot(playerCenterX - bell.x, playerCenterY - (bell.y + bob));
       if (distance < nearestDistance) {
@@ -636,17 +743,33 @@
         nearestDistance = distance;
       }
     }
-    if (nearestBell && nearestDistance <= 58) strikeBell(nearestBell);
+    if (!nearestBell || nearestDistance > 58) return;
+    if (elapsed - nearestBell.lastStrikeAt < 0.3) {
+      if (currentLevel === 2 && (!strikeFeedback || elapsed - strikeFeedback.at > 0.25)) {
+        const failure = levelTwoStrikeFailure(nearestBell.note) || "TOO SOON · WAIT FOR THE BEAT";
+        resetChordAttempt();
+        showStrikeFeedback("miss", failure, nearestBell);
+      }
+      return;
+    }
+    strikeBell(nearestBell);
   }
 
   function strikeBell(bell) {
     if (elapsed - bell.lastStrikeAt < 0.3) return;
-    const previousProgress = acousticGates.map((gate) => gate.progress);
+    const failure = currentLevel === 2 ? levelTwoStrikeFailure(bell.note) : null;
     bell.state = "activated";
     bell.activatedAt = elapsed;
     bell.lastStrikeAt = elapsed;
     currentPitch = bell.note;
     playBellTone(bell);
+    if (failure) {
+      resetChordAttempt();
+      showStrikeFeedback("miss", failure, bell);
+      return;
+    }
+
+    const previousProgress = acousticGates.map((gate) => gate.progress);
     strikeHistory.push({ note: bell.note, time: elapsed });
     refreshGateProgress();
     const progressedChord = acousticGates.some((gate, index) =>
@@ -665,11 +788,14 @@
       const points = chordPoints + Number(awardedBellPoints) * bellStrikePoints;
       message = `Chord opens the gate. +${points} points.`;
       messageTimer = 2.2;
+      showStrikeFeedback("success", "CHORD LOCKED", bell);
+      playChordSuccessCue(openedGate);
     } else {
       message = awardedBellPoints
         ? `${bell.note} rings. +${bellStrikePoints} points.`
         : `${bell.note} rings through the quarry.`;
       messageTimer = 1.5;
+      if (currentLevel === 2) showStrikeFeedback("success", `ON BEAT · ${bell.note}`, bell);
     }
   }
 
@@ -1239,6 +1365,18 @@
       ctx.stroke();
     }
 
+    const feedbackAge = elapsed - bell.feedbackAt;
+    const feedbackPulse = feedbackAge < 0.8 ? Math.max(0, 1 - feedbackAge / 0.8) : 0;
+    if (feedbackPulse > 0) {
+      ctx.strokeStyle = bell.feedbackKind === "miss"
+        ? `rgba(255, 75, 96, ${feedbackPulse * 0.9})`
+        : bellRgba(bell, feedbackPulse * 0.85);
+      ctx.lineWidth = 1.2 + feedbackPulse * 1.8;
+      ctx.beginPath();
+      ctx.arc(x, y, 18 + (1 - feedbackPulse) * 28, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     const swing = Math.sin(elapsed * 4 + bell.x) * bell.proximity * 0.14 +
       Math.sin(elapsed * 8) * ringPulse * 0.04;
     ctx.save();
@@ -1613,6 +1751,40 @@
     );
     ctx.fillStyle = gate.opened ? "#d7e8d1" : gate.openingAt !== null ? "#fff0c8" : gate.color;
     ctx.fillText(gateStatus, currentLevel === 2 ? 112 : 82, gateY);
+
+    if (hasTwoBellRows) {
+      const timingGate = nextLockedGate();
+      const lastStrike = timingGate && timingGate.progress > 0
+        ? strikeHistory[strikeHistory.length - 1]
+        : null;
+      const gap = lastStrike ? Math.max(0, elapsed - lastStrike.time) : 0;
+      const gapProgress = Math.min(1, gap / levelTwoMaxStrikeGap);
+      const feedbackIsRecent = strikeFeedback && elapsed - strikeFeedback.at < 1.4;
+      ctx.font = "8px 'DM Mono', monospace";
+      ctx.fillStyle = feedbackIsRecent
+        ? strikeFeedback.kind === "miss" ? "#ff8eaa" : "#b9e8d9"
+        : "#c8b58c";
+      ctx.fillText(
+        feedbackIsRecent ? strikeFeedback.text : "WINDOW 0.35-1.40s",
+        30,
+        180
+      );
+      ctx.fillStyle = "rgba(194, 198, 208, 0.17)";
+      ctx.fillRect(152, 174, 184, 6);
+      if (lastStrike) {
+        ctx.fillStyle = gap >= levelTwoMinStrikeGap ? gate.color : "#d5b477";
+        ctx.fillRect(152, 174, 184 * gapProgress, 6);
+      }
+      ctx.strokeStyle = "rgba(232, 224, 207, 0.5)";
+      ctx.lineWidth = 1;
+      const minimumX = 152 + 184 * levelTwoMinStrikeGap / levelTwoMaxStrikeGap;
+      ctx.beginPath();
+      ctx.moveTo(minimumX, 172);
+      ctx.lineTo(minimumX, 182);
+      ctx.moveTo(336, 172);
+      ctx.lineTo(336, 182);
+      ctx.stroke();
+    }
 
     if (messageTimer > 0) {
       ctx.textAlign = "center";
