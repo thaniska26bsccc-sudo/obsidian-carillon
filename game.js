@@ -57,6 +57,7 @@
     { x: 884, y: 432, note: "A5", frequency: 880, color: "#d0e58c", rgb: [208, 229, 140] }
   ];
   const chordWindow = 10;
+  const gateOpeningDuration = 0.85;
   const acousticGates = [
     { x: 760, y: 0, width: 14, height: 370, sequence: ["C5", "D5", "E5"], color: "#85dfe2" },
     { x: 887, y: 0, width: 14, height: 472, sequence: ["E5", "G5", "A5"], color: "#e5bf83" }
@@ -161,7 +162,8 @@
     }));
     strikeHistory = [];
     for (const gate of acousticGates) {
-      gate.open = false;
+      gate.openingAt = null;
+      gate.opened = false;
       gate.progress = 0;
     }
     message = "";
@@ -296,7 +298,7 @@
     player.x += player.vx * dt;
     player.x = Math.max(0, Math.min(WIDTH - player.width, player.x));
     for (const collider of solidColliders) {
-      if (collider.sequence && collider.open) continue;
+      if (collider.sequence && collider.opened) continue;
       resolveHorizontalCollision(collider, previousX, previousY);
     }
     player.vy += GRAVITY * dt;
@@ -332,7 +334,7 @@
       }
     } else {
       for (const collider of solidColliders) {
-        if (collider.sequence && collider.open) continue;
+        if (collider.sequence && collider.opened) continue;
         const colliderBottom = collider.y + collider.height;
         const overlapsCollider = player.x + player.width > collider.x &&
           player.x < collider.x + collider.width;
@@ -384,7 +386,9 @@
         playBellTone(bell);
         strikeHistory.push({ note: bell.note, time: elapsed });
         refreshGateProgress();
-        const openedGate = acousticGates.find((gate) => gate.open && gate.progress === gate.sequence.length);
+        const openedGate = acousticGates.find((gate) =>
+          gate.openingAt === elapsed && gate.progress === gate.sequence.length
+        );
         if (openedGate) {
           message = `The ${openedGate.sequence.join(" - ")} chord opens an acoustic gate.`;
           messageTimer = 2.2;
@@ -397,7 +401,7 @@
 
     const allBellsCollected = bells.every((bell) => bell.collected);
     const atExit = overlaps(player.x, player.y, player.width, player.height, 887, 411, 48, 59);
-    const allGatesOpen = acousticGates.every((gate) => gate.open);
+    const allGatesOpen = acousticGates.every((gate) => gate.opened);
     if (atExit && allBellsCollected && allGatesOpen) state = "won";
     else if (atExit && messageTimer <= 0) {
       message = !allBellsCollected
@@ -420,7 +424,12 @@
         if (matchesPrefix) progress = length;
       }
       gate.progress = progress;
-      if (progress === gate.sequence.length) gate.open = true;
+      if (progress === gate.sequence.length && gate.openingAt === null && !gate.opened) {
+        gate.openingAt = elapsed;
+      }
+      if (gate.openingAt !== null && elapsed - gate.openingAt >= gateOpeningDuration) {
+        gate.opened = true;
+      }
     }
   }
 
@@ -839,7 +848,7 @@
 
   function drawExit() {
     const active = bells.length > 0 && bells.every((bell) => bell.collected) &&
-      acousticGates.every((gate) => gate.open);
+      acousticGates.every((gate) => gate.opened);
     ctx.fillStyle = active ? "rgba(198, 169, 113, 0.17)" : "rgba(120, 126, 151, 0.12)";
     ctx.beginPath();
     ctx.ellipse(911, 469, 39, 8, 0, 0, Math.PI * 2);
@@ -873,33 +882,62 @@
   function drawAcousticGates() {
     for (const gate of acousticGates) {
       const pulse = 0.72 + (Math.sin(elapsed * 4 + gate.x) + 1) * 0.14;
-      const alpha = gate.open ? 0.16 : 0.48 + pulse * 0.24;
+      const openingProgress = gate.openingAt === null
+        ? 0
+        : Math.min(1, (elapsed - gate.openingAt) / gateOpeningDuration);
+      const opened = gate.opened || openingProgress >= 1;
+      const alpha = 0.48 + pulse * 0.24;
       ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.shadowColor = gate.color;
-      ctx.shadowBlur = gate.open ? 8 : 16;
-      ctx.fillStyle = gate.color;
-      ctx.fillRect(gate.x, gate.y, gate.width, gate.height);
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = "rgba(12, 14, 24, 0.88)";
-      ctx.fillRect(gate.x + 4, gate.y + 3, gate.width - 8, gate.height - 6);
-      ctx.strokeStyle = gate.color;
-      ctx.lineWidth = 1;
-      for (let y = gate.y + 9; y < gate.y + gate.height - 5; y += 12) {
+      if (opened) {
+        ctx.globalAlpha = 0.22 + pulse * 0.12;
+        ctx.strokeStyle = gate.color;
+        ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(gate.x + 5, y);
-        ctx.lineTo(gate.x + gate.width - 5, y + 4);
+        ctx.moveTo(gate.x + 1, gate.y);
+        ctx.lineTo(gate.x + 1, gate.y + gate.height);
+        ctx.moveTo(gate.x + gate.width - 1, gate.y);
+        ctx.lineTo(gate.x + gate.width - 1, gate.y + gate.height);
         ctx.stroke();
+      } else {
+        const easedProgress = 1 - Math.pow(1 - openingProgress, 3);
+        const remainingHeight = gate.height * (1 - easedProgress);
+        const segmentHeight = remainingHeight / 2;
+        const segmentAlpha = alpha * (1 - openingProgress * 0.45);
+        drawGateSegment(gate, gate.y, segmentHeight, segmentAlpha);
+        drawGateSegment(gate, gate.y + gate.height - segmentHeight, segmentHeight, segmentAlpha);
       }
       ctx.restore();
 
       ctx.textAlign = "center";
       ctx.font = "9px 'DM Mono', monospace";
-      ctx.fillStyle = gate.open ? "#d7e8d1" : gate.color;
-      ctx.fillText(gate.open ? "OPEN" : `${gate.progress}/${gate.sequence.length}`, gate.x + gate.width / 2, gate.y + 15);
+      ctx.fillStyle = gate.opened ? "#d7e8d1" : gate.openingAt !== null ? "#fff0c8" : gate.color;
+      const status = gate.opened ? "OPEN" : gate.openingAt !== null ? "OPENING" : `${gate.progress}/${gate.sequence.length}`;
+      ctx.fillText(status, gate.x + gate.width / 2, gate.y + 15);
       ctx.font = "8px 'DM Mono', monospace";
       ctx.fillStyle = "rgba(234, 224, 202, 0.86)";
       ctx.fillText(gate.sequence.join(" · "), gate.x + gate.width / 2, gate.y + 26);
+    }
+  }
+
+  function drawGateSegment(gate, y, height, alpha) {
+    if (height <= 0.5) return;
+    ctx.globalAlpha = alpha;
+    ctx.shadowColor = gate.color;
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = gate.color;
+    ctx.fillRect(gate.x, y, gate.width, height);
+    ctx.shadowBlur = 0;
+    if (height > 6) {
+      ctx.fillStyle = "rgba(12, 14, 24, 0.88)";
+      ctx.fillRect(gate.x + 4, y + 3, gate.width - 8, height - 6);
+    }
+    ctx.strokeStyle = gate.color;
+    ctx.lineWidth = 1;
+    for (let stripeY = y + 9; stripeY < y + height - 5; stripeY += 12) {
+      ctx.beginPath();
+      ctx.moveTo(gate.x + 5, stripeY);
+      ctx.lineTo(gate.x + gate.width - 5, stripeY + 4);
+      ctx.stroke();
     }
   }
 
