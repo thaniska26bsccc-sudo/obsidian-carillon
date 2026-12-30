@@ -33,35 +33,33 @@
     },
     2: {
       platforms: [
-        { x: 0, y: 472, width: 350, type: "solid", material: "obsidian" },
-        { x: 410, y: 472, width: 270, type: "solid", material: "obsidian" },
-        { x: 730, y: 472, width: 230, type: "solid", material: "obsidian" },
-        { x: 30, y: 420, width: 125, type: "landing", material: "obsidian-glass", dropThrough: true },
-        { x: 165, y: 378, width: 110, type: "walkway", material: "volcanic-glass", dropThrough: true },
-        { x: 88, y: 328, width: 100, type: "fragile", material: "deep-glass", dropThrough: true, fragile: true },
-        { x: 415, y: 420, width: 100, type: "elevated", material: "volcanic-glass", dropThrough: true },
-        { x: 510, y: 378, width: 115, type: "fragile", material: "deep-glass", dropThrough: true, fragile: true },
-        { x: 610, y: 425, width: 70, type: "walkway", material: "volcanic-glass", dropThrough: true },
-        { x: 740, y: 420, width: 105, type: "elevated", material: "volcanic-glass", dropThrough: true },
-        { x: 820, y: 365, width: 100, type: "fragile", material: "deep-glass", dropThrough: true, fragile: true },
-        { x: 900, y: 420, width: 55, type: "landing", material: "obsidian-glass", dropThrough: true },
-        { x: 840, y: 305, width: 72, type: "walkway", material: "volcanic-glass", dropThrough: true }
+        { x: 0, y: 472, width: 325, type: "solid", material: "obsidian" },
+        { x: 350, y: 472, width: 290, type: "solid", material: "obsidian" },
+        { x: 670, y: 472, width: 290, type: "solid", material: "obsidian" },
+        { x: 80, y: 370, width: 120, type: "elevated", material: "volcanic-glass", dropThrough: true },
+        { x: 220, y: 325, width: 140, type: "walkway", material: "volcanic-glass", dropThrough: true },
+        { x: 380, y: 345, width: 130, type: "fragile", material: "deep-glass", dropThrough: true, fragile: true },
+        { x: 530, y: 315, width: 110, type: "elevated", material: "volcanic-glass", dropThrough: true },
+        { x: 650, y: 345, width: 120, type: "fragile", material: "deep-glass", dropThrough: true, fragile: true },
+        { x: 650, y: 405, width: 150, type: "walkway", material: "volcanic-glass", dropThrough: true },
+        { x: 740, y: 430, width: 100, type: "elevated", material: "volcanic-glass", dropThrough: true },
+        { x: 790, y: 320, width: 120, type: "walkway", material: "volcanic-glass", dropThrough: true }
       ],
       lavaPools: [
-        { x: 350, y: 472, width: 60, height: HEIGHT - 472 },
-        { x: 680, y: 472, width: 50, height: HEIGHT - 472 }
+        { x: 325, y: 472, width: 25, height: HEIGHT - 472 },
+        { x: 640, y: 472, width: 30, height: HEIGHT - 472 }
       ],
       bells: [
-        { x: 90, y: 405, note: "C5", frequency: 523.25, color: "#ffbc70", rgb: [255, 188, 112] },
-        { x: 218, y: 363, note: "D5", frequency: 587.33, color: "#78dfe0", rgb: [120, 223, 224] },
-        { x: 278, y: 455, note: "E5", frequency: 659.25, color: "#c49bff", rgb: [196, 155, 255] },
-        { x: 438, y: 455, note: "F5", frequency: 698.46, color: "#ff8eaa", rgb: [255, 142, 170] },
-        { x: 566, y: 363, note: "G5", frequency: 783.99, color: "#85e0a6", rgb: [133, 224, 166] },
-        { x: 650, y: 410, note: "A5", frequency: 880, color: "#f5d875", rgb: [245, 216, 117] }
+        { x: 125, y: 355, note: "C5", frequency: 523.25, color: "#ffbc70", rgb: [255, 188, 112] },
+        { x: 280, y: 310, note: "D5", frequency: 587.33, color: "#78dfe0", rgb: [120, 223, 224] },
+        { x: 445, y: 330, note: "E5", frequency: 659.25, color: "#c49bff", rgb: [196, 155, 255] },
+        { x: 710, y: 390, note: "F5", frequency: 698.46, color: "#ff8eaa", rgb: [255, 142, 170] },
+        { x: 770, y: 415, note: "G5", frequency: 783.99, color: "#85e0a6", rgb: [133, 224, 166] },
+        { x: 815, y: 410, note: "A5", frequency: 880, color: "#f5d875", rgb: [245, 216, 117] }
       ],
       gates: [
-        { x: 380, y: 0, width: 14, height: 472, sequence: ["C5", "D5", "E5"], color: "#85dfe2" },
-        { x: 700, y: 0, width: 14, height: 472, sequence: ["F5", "G5", "A5"], color: "#f0a2ce" }
+        { x: 620, y: 0, width: 14, height: 315, sequence: ["C5", "D5", "E5"], color: "#85dfe2" },
+        { x: 835, y: 390, width: 14, height: 82, sequence: ["F5", "G5", "A5"], color: "#f0a2ce" }
       ]
     }
   };
@@ -284,14 +282,17 @@
 
   function startLevel(level, isRetry) {
     const retries = retryCount + Number(Boolean(isRetry));
+    const previousScore = score;
+    const previousLevel = currentLevel;
     currentLevel = level;
     initializeAudio();
     resetGame();
+    if (level !== previousLevel) score = previousScore;
     retryCount = retries;
     state = "playing";
     message = currentLevel === 1
       ? "Follow the ledges and ring C5, D5, then E5."
-      : "Echoing Rift: C5-D5-E5, then F5-G5-A5.";
+      : "UPPER CDE · DROP WITH S · LOWER FGA";
     messageTimer = 5;
   }
 
@@ -1698,6 +1699,7 @@
 
   function render() {
     drawBackground();
+    if (currentLevel === 2) drawLevelTwoLaneLabels();
     drawLavaPools();
     drawPlatforms();
     drawObstacles();
@@ -1728,6 +1730,15 @@
       );
       drawEndScreenButton(`RETRY LEVEL ${currentLevel}`);
     }
+  }
+
+  function drawLevelTwoLaneLabels() {
+    ctx.textAlign = "center";
+    ctx.font = "9px 'DM Mono', monospace";
+    ctx.fillStyle = "rgba(227, 216, 195, 0.58)";
+    ctx.fillText("UPPER LANE · C5 / D5 / E5", 450, 285);
+    ctx.fillStyle = "rgba(255, 190, 145, 0.58)";
+    ctx.fillText("LOWER LANE · F5 / G5 / A5", 760, 463);
   }
 
   function drawEndScreenButton(label) {

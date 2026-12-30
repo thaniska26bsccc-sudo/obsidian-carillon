@@ -4,7 +4,7 @@ A two-stage platformer in a volcanic glass quarry, built with HTML5 Canvas, CSS,
 
 Level 1 is a gentle guided starter stage. Follow the continuous obsidian floor and hop onto a few low glass ledges; the clear route stays safe if you miss a jump.
 
-Level 2, the Echoing Rift, adds split lanes across lava clefts, elevated paths, and unstable glass ledges that crack and fall after landing. Six tuned bells open two gates in sequence: play **C5, D5, E5** for the first gate, then **F5, G5, A5** for the second. Touch a bell to collect and ring it, or press `E` nearby to strike a collected bell again and retry the chord.
+Level 2, the Echoing Rift, has separate elevated and lower routes, lava clefts, and unstable glass ledges that crack and fall after landing. Ring the upper-lane bells **C5, D5, E5** to open its gate, then use `S` to drop through the transfer platform and ring the lower-lane **F5, G5, A5** bells to open the second gate. Both gates must be open to reach the exit. Touch a bell to collect and ring it, or press `E` nearby to strike a collected bell again and retry the chord.
 
 An interactive six-page field guide appears before the stage and explains movement, jumping, striking bells, note pitches, the ordered chord, and opening the gate. Use the on-screen buttons or keyboard navigation; `Esc` skips the guide.
 
