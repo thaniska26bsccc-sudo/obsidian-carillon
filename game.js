@@ -43,6 +43,7 @@
       platforms: [
         { x: 0, y: 472, width: 255, type: "solid", material: "obsidian" },
         { x: 350, y: 472, width: 260, type: "solid", material: "obsidian" },
+        { x: 350, y: 420, width: 80, type: "walkway", material: "volcanic-glass" },
         { x: 80, y: 365, width: 120, type: "elevated", material: "volcanic-glass", dropThrough: true },
         { x: 220, y: 300, width: 140, type: "walkway", material: "volcanic-glass", dropThrough: true },
         { x: 380, y: 320, width: 130, type: "fragile", material: "deep-glass", dropThrough: true, fragile: true },
@@ -122,8 +123,8 @@
     {
       title: "Strike the bells",
       lines: [
-        "Walk into a bell to collect and ring it the first time.",
-        "Press E or click a nearby bell to strike it again."
+        "Level 1 bells ring on touch; Level 2 bells are collected on touch.",
+        "In Level 2, press E or click a nearby bell to strike it."
       ]
     },
     {
@@ -136,8 +137,8 @@
     {
       title: "Play the harmonic chord",
       lines: [
-        "In this quarry, the chord is made by playing notes in sequence.",
-        "Strike C5, D5, E5 in order within ten seconds; use E to retry."
+        "Follow the chord shown in the HUD and play its notes in order.",
+        "Level 1 has ten seconds; Level 2 beats must be 0.35-1.40s apart."
       ]
     },
     {
@@ -714,7 +715,12 @@
         22
       )) {
         bell.collected = true;
-        strikeBell(bell);
+        if (currentLevel === 1) strikeBell(bell);
+        else {
+          bell.state = "collected";
+          message = `${bell.note} collected. Press E to strike it on beat.`;
+          messageTimer = 1.5;
+        }
       }
     }
 
@@ -1818,7 +1824,10 @@
       ctx.arc(x + 3, y - 3, 3, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = bell.collected ? "#eee5d3" : "#a9abb8";
-      const bellStatus = bell.collected ? "RUNG" : bell.proximity > 0.3 ? "NEAR" : "WAIT";
+      const bellHasRung = Number.isFinite(bell.lastStrikeAt);
+      const bellStatus = bell.collected
+        ? bellHasRung ? "RUNG" : "READY"
+        : bell.proximity > 0.3 ? "NEAR" : "WAIT";
       ctx.fillText(`${bell.note} ${bellStatus}`, x + 11, y);
     }
 

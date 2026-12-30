@@ -4,7 +4,7 @@ A two-stage platformer in a volcanic glass quarry, built with HTML5 Canvas, CSS,
 
 Level 1 is a gentle guided starter stage. Follow the continuous obsidian floor and hop onto a few low glass ledges; the clear route stays safe if you miss a jump.
 
-Level 2, the Echoing Rift, now forces a split-lane traversal over lava. Climb the high upper ledges and ring **C5, D5, E5** to open the first full-height acoustic gate. Cross the shattering glass transfer and use `S` to drop into the lower lane; a broad stable landing leads to the lower bells above the lava basin. Ring **F5, G5, A5** to open the second full-height gate and reach the exit. The rotating spotlight sweeps across both routes, leaving out-of-beam terrain dim but navigable while keeping bells, gates, and the player identifiable. Level 2 notes must be 0.35-1.40 seconds apart; the HUD meter shows the beat window, and mistimed notes reset the chord with red visual and low-tone feedback. On-beat notes pulse brightly, and a completed chord plays a short arpeggio. Fragile cleavage planes crack on landing and collapse after a warning; keep moving or drop through with `S`. Touch a bell to collect and ring it, or press `E` nearby to strike a collected bell again and retry the chord. Falling into lava returns you to solid ground and restores collapsed glass while preserving bell and gate progress.
+Level 2, the Echoing Rift, forces a split-lane traversal over lava. Climb the high upper ledges and strike **C5, D5, E5** to open the first full-height acoustic gate. A stable step above the central floor provides a recovery route if you miss the elevated ledges. Cross the shattering glass transfer and use `S` to drop into the lower lane; a broad stable landing leads to the lower bells above the lava basin. Strike **F5, G5, A5** to open the second full-height gate and reach the exit. The rotating spotlight sweeps across both routes, leaving out-of-beam terrain dim but navigable while keeping bells, gates, and the player identifiable. Level 2 notes must be 0.35-1.40 seconds apart; the HUD meter shows the beat window, and mistimed notes reset the chord with red visual and low-tone feedback. On-beat notes pulse brightly, and a completed chord plays a short arpeggio. Fragile cleavage planes crack on landing and collapse after a warning; keep moving or drop through with `S`. In Level 2, touch bells to collect them, then press `E` or click a nearby bell to strike it on beat. Falling into lava returns you to solid ground and restores collapsed glass while preserving bell and gate progress.
 
 An interactive six-page field guide appears before the stage and explains movement, jumping, striking bells, note pitches, the ordered chord, and opening the gate. Use the on-screen buttons or keyboard navigation; `Esc` skips the guide.
 
@@ -26,7 +26,7 @@ Open `index.html` in a modern browser.
 - Jump: `W`, up arrow, space, or click / tap the game
 - Mouse / touch: drag left or right to walk; click / tap a nearby bell to strike it
 - Drop through glass ledges: `S` or down arrow
-- Re-strike a nearby collected bell: `E`
+- Strike a nearby collected bell: `E`
 - Pause / resume: `Esc` or `P`; press `Enter` / `Space` or click **Resume** while paused
 - Restart current level: `R` or **Restart Level** while paused
 - Main menu: `M`
