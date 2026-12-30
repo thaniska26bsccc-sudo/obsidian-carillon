@@ -10,15 +10,38 @@
   const JUMP_SPEED = 610;
 
   const platforms = [
-    { x: 0, y: 472, width: 212 },
-    { x: 275, y: 472, width: 170 },
-    { x: 510, y: 472, width: 165 },
-    { x: 755, y: 472, width: 205 },
-    { x: 230, y: 400, width: 135 },
-    { x: 400, y: 344, width: 145 },
-    { x: 590, y: 294, width: 145 },
-    { x: 720, y: 370, width: 140 }
+    { x: 0, y: 472, width: 212, type: "solid", material: "obsidian" },
+    { x: 275, y: 472, width: 170, type: "solid", material: "obsidian" },
+    { x: 510, y: 472, width: 165, type: "solid", material: "obsidian" },
+    { x: 755, y: 472, width: 205, type: "solid", material: "obsidian" },
+    { x: 230, y: 400, width: 135, type: "landing", material: "obsidian-glass" },
+    { x: 400, y: 344, width: 112, type: "walkway", material: "volcanic-glass" },
+    { x: 590, y: 294, width: 145, type: "elevated", material: "volcanic-glass" },
+    { x: 720, y: 370, width: 140, type: "walkway", material: "obsidian-glass" }
   ];
+
+  const platformStyles = {
+    solid: {
+      face: ["#302832", "#171820"],
+      edge: "#c27a55",
+      trim: "rgba(247, 158, 96, 0.2)"
+    },
+    elevated: {
+      face: ["#26333e", "#171c28"],
+      edge: "#a9d8e4",
+      trim: "rgba(147, 215, 232, 0.32)"
+    },
+    walkway: {
+      face: ["#29323c", "#171b25"],
+      edge: "#83c6d1",
+      trim: "rgba(129, 210, 221, 0.28)"
+    },
+    landing: {
+      face: ["#34313a", "#191a23"],
+      edge: "#e1b273",
+      trim: "rgba(239, 191, 122, 0.3)"
+    }
+  };
 
   const bellSpots = [
     { x: 308, y: 365 },
@@ -39,7 +62,8 @@
     facing: 1,
     animation: "idle",
     animationTime: 0,
-    dropThroughTimer: 0
+    dropThroughTimer: 0,
+    groundedPlatform: platforms[0]
   };
 
   const keys = new Set();
@@ -95,6 +119,7 @@
     player.animation = "idle";
     player.animationTime = 0;
     player.dropThroughTimer = 0;
+    player.groundedPlatform = platforms[0];
     bells = bellSpots.map((bell) => ({ ...bell, collected: false }));
     message = "";
     messageTimer = 0;
@@ -139,7 +164,8 @@
     }
 
     keys.add(key);
-    if (["arrowdown", "s"].includes(key) && !event.repeat && state === "playing" && player.grounded) {
+    if (["arrowdown", "s"].includes(key) && !event.repeat && state === "playing" &&
+      player.grounded && player.groundedPlatform && player.groundedPlatform.type !== "solid") {
       dropRequested = true;
     }
     if (["arrowup", "w", " "].includes(key) && !event.repeat) requestJump();
@@ -169,27 +195,51 @@
       player.vy = Math.max(player.vy, 100);
       player.grounded = false;
       player.dropThroughTimer = 0.18;
+      player.groundedPlatform = null;
     }
     dropRequested = false;
 
+    const previousX = player.x;
+    const previousY = player.y;
     const previousBottom = player.y + player.height;
     player.x += player.vx * dt;
     player.x = Math.max(0, Math.min(WIDTH - player.width, player.x));
+    for (const platform of platforms) {
+      if (platform.type !== "solid") continue;
+      const verticalOverlap = previousY < HEIGHT && previousY + player.height > platform.y;
+      if (!verticalOverlap) continue;
+
+      if (player.vx > 0 && previousX < platform.x &&
+        player.x + player.width > platform.x) {
+        player.x = platform.x - player.width;
+        player.vx = 0;
+      } else if (player.vx < 0 && previousX + player.width > platform.x + platform.width &&
+        player.x < platform.x + platform.width) {
+        player.x = platform.x + platform.width;
+        player.vx = 0;
+      }
+    }
     player.vy += GRAVITY * dt;
     player.y += player.vy * dt;
     player.grounded = false;
+    player.groundedPlatform = null;
 
     if (player.vy >= 0 && player.dropThroughTimer === 0) {
       const currentBottom = player.y + player.height;
+      let landingPlatform = null;
       for (const platform of platforms) {
         const overlapsPlatform = player.x + player.width > platform.x &&
           player.x < platform.x + platform.width;
-        if (overlapsPlatform && previousBottom <= platform.y && currentBottom >= platform.y) {
-          player.y = platform.y - player.height;
-          player.vy = 0;
-          player.grounded = true;
-          break;
+        if (overlapsPlatform && previousBottom <= platform.y && currentBottom >= platform.y &&
+          (!landingPlatform || platform.y < landingPlatform.y)) {
+          landingPlatform = platform;
         }
+      }
+      if (landingPlatform) {
+        player.y = landingPlatform.y - player.height;
+        player.vy = 0;
+        player.grounded = true;
+        player.groundedPlatform = landingPlatform;
       }
     }
 
@@ -202,6 +252,7 @@
       player.animation = "idle";
       player.animationTime = 0;
       player.dropThroughTimer = 0;
+      player.groundedPlatform = platforms[0];
       message = "The dark returns you to the beginning.";
       messageTimer = 2.2;
     }
@@ -462,45 +513,60 @@
 
   function drawPlatforms() {
     for (const platform of platforms) {
+      const style = platformStyles[platform.type];
       const rock = ctx.createLinearGradient(0, platform.y, 0, HEIGHT);
-      rock.addColorStop(0, "#282631");
-      rock.addColorStop(1, "#15161f");
+      rock.addColorStop(0, style.face[0]);
+      rock.addColorStop(1, style.face[1]);
       ctx.fillStyle = rock;
       ctx.fillRect(platform.x, platform.y, platform.width, HEIGHT - platform.y);
-      ctx.fillStyle = "#55404a";
+      ctx.fillStyle = style.edge;
       ctx.fillRect(platform.x, platform.y, platform.width, 3);
-      ctx.fillStyle = "#b36b4e";
+      ctx.fillStyle = platform.material === "obsidian" ? "#b36b4e" : "#c2d4d7";
       ctx.fillRect(platform.x, platform.y, platform.width, 1);
-      ctx.fillStyle = "rgba(228, 161, 121, 0.16)";
-      ctx.fillRect(platform.x + 5, platform.y + 8, Math.max(0, platform.width - 10), 1);
+      ctx.fillStyle = style.trim;
+      ctx.fillRect(platform.x + 5, platform.y + 7, Math.max(0, platform.width - 10), 1);
 
       ctx.save();
       ctx.beginPath();
       ctx.rect(platform.x + 2, platform.y + 4, platform.width - 4, HEIGHT - platform.y - 4);
       ctx.clip();
-      for (let x = platform.x + 16; x < platform.x + platform.width - 10; x += 38) {
+      for (let x = platform.x + 16; x < platform.x + platform.width - 10; x += platform.type === "walkway" ? 27 : 38) {
         ctx.fillStyle = "rgba(4, 6, 13, 0.43)";
         ctx.fillRect(x, platform.y + 15, 1, 12);
-        ctx.fillStyle = "rgba(172, 143, 133, 0.15)";
+        ctx.fillStyle = style.trim;
         ctx.fillRect(x + 1, platform.y + 26, 15, 1);
       }
-      const crackX = platform.x + platform.width * 0.31;
-      const crackLength = Math.min(42, HEIGHT - platform.y - 12);
-      drawLavaCrack([
-        [crackX, platform.y + 5],
-        [crackX - 5, platform.y + 13],
-        [crackX + 2, platform.y + 20],
-        [crackX - 4, platform.y + Math.min(crackLength, 31)],
-        [crackX + 1, platform.y + crackLength]
-      ], 3, 0.72);
-      if (platform.width > 145) {
-        const secondX = platform.x + platform.width * 0.76;
+
+      if (platform.material === "obsidian") {
+        const crackX = platform.x + platform.width * 0.31;
+        const crackLength = Math.min(42, HEIGHT - platform.y - 12);
         drawLavaCrack([
-          [secondX, platform.y + 8],
-          [secondX + 4, platform.y + 16],
-          [secondX - 3, platform.y + 23],
-          [secondX + 2, platform.y + Math.min(crackLength, 36)]
-        ], 2, 0.5);
+          [crackX, platform.y + 5],
+          [crackX - 5, platform.y + 13],
+          [crackX + 2, platform.y + 20],
+          [crackX - 4, platform.y + Math.min(crackLength, 31)],
+          [crackX + 1, platform.y + crackLength]
+        ], 3, 0.72);
+        if (platform.width > 145) {
+          const secondX = platform.x + platform.width * 0.76;
+          drawLavaCrack([
+            [secondX, platform.y + 8],
+            [secondX + 4, platform.y + 16],
+            [secondX - 3, platform.y + 23],
+            [secondX + 2, platform.y + Math.min(crackLength, 36)]
+          ], 2, 0.5);
+        }
+      } else {
+        ctx.strokeStyle = style.trim;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(platform.x + 10, platform.y + 18);
+        ctx.lineTo(platform.x + platform.width * 0.32, platform.y + 32);
+        ctx.lineTo(platform.x + platform.width * 0.52, platform.y + 22);
+        ctx.moveTo(platform.x + platform.width * 0.61, platform.y + 37);
+        ctx.lineTo(platform.x + platform.width * 0.76, platform.y + 27);
+        ctx.lineTo(platform.x + platform.width - 9, platform.y + 39);
+        ctx.stroke();
       }
       ctx.restore();
     }
