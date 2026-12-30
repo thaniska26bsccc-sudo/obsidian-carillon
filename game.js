@@ -5,6 +5,10 @@
   const ctx = canvas.getContext("2d");
   const WIDTH = canvas.width;
   const HEIGHT = canvas.height;
+  const spotlightCanvas = document.createElement("canvas");
+  spotlightCanvas.width = WIDTH;
+  spotlightCanvas.height = HEIGHT;
+  const spotlightCtx = spotlightCanvas.getContext("2d");
   const GRAVITY = 1550;
   const MOVE_SPEED = 285;
   const JUMP_SPEED = 610;
@@ -1026,6 +1030,62 @@
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
   }
 
+  function drawSpotlight() {
+    const originX = 492;
+    const originY = 218;
+    const direction = Math.PI / 2 + Math.sin(elapsed * 0.38) * 1.16;
+    const reach = Math.hypot(WIDTH, HEIGHT) + 32;
+
+    spotlightCtx.clearRect(0, 0, WIDTH, HEIGHT);
+    spotlightCtx.globalCompositeOperation = "source-over";
+    spotlightCtx.fillStyle = "rgba(4, 6, 15, 0.62)";
+    spotlightCtx.fillRect(0, 0, WIDTH, HEIGHT);
+    spotlightCtx.globalCompositeOperation = "destination-out";
+
+    function eraseCone(halfAngle, strength) {
+      const fade = spotlightCtx.createRadialGradient(originX, originY, 0, originX, originY, reach);
+      fade.addColorStop(0, `rgba(0, 0, 0, ${strength})`);
+      fade.addColorStop(0.84, `rgba(0, 0, 0, ${strength})`);
+      fade.addColorStop(1, "rgba(0, 0, 0, 0)");
+      spotlightCtx.fillStyle = fade;
+      spotlightCtx.beginPath();
+      spotlightCtx.moveTo(originX, originY);
+      spotlightCtx.lineTo(
+        originX + Math.cos(direction - halfAngle) * reach,
+        originY + Math.sin(direction - halfAngle) * reach
+      );
+      spotlightCtx.arc(originX, originY, reach, direction - halfAngle, direction + halfAngle);
+      spotlightCtx.closePath();
+      spotlightCtx.fill();
+    }
+
+    eraseCone(0.54, 0.12);
+    eraseCone(0.49, 0.16);
+    eraseCone(0.44, 0.22);
+    eraseCone(0.39, 0.3);
+    eraseCone(0.34, 0.82);
+    spotlightCtx.globalCompositeOperation = "source-over";
+    ctx.drawImage(spotlightCanvas, 0, 0);
+
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const beam = ctx.createRadialGradient(originX, originY, 8, originX, originY, reach);
+    beam.addColorStop(0, "rgba(155, 190, 255, 0.1)");
+    beam.addColorStop(0.72, "rgba(155, 190, 255, 0.04)");
+    beam.addColorStop(1, "rgba(155, 190, 255, 0)");
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(originX, originY);
+    ctx.lineTo(
+      originX + Math.cos(direction - 0.4) * reach,
+      originY + Math.sin(direction - 0.4) * reach
+    );
+    ctx.arc(originX, originY, reach, direction - 0.4, direction + 0.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
   function drawPlatforms() {
     for (const platform of platforms) {
       if (platform.state === "gone") continue;
@@ -1707,6 +1767,7 @@
     drawAcousticGates();
     for (const bell of bells) drawBell(bell);
     drawPlayer();
+    drawSpotlight();
     drawHud();
 
     if (state === "tutorial") {
