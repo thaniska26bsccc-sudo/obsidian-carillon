@@ -9,6 +9,9 @@
   const MOVE_SPEED = 285;
   const JUMP_SPEED = 610;
   const fragileWarningDuration = 1.1;
+  const bellStrikePoints = 100;
+  const chordPoints = 500;
+  const stageCompletePoints = 1000;
 
   const platforms = [
     { x: 0, y: 472, width: WIDTH, type: "solid", material: "obsidian" },
@@ -151,6 +154,9 @@
   let strikeHistory = [];
   let state = "title";
   let tutorialStep = 0;
+  let score = 0;
+  let retryCount = 0;
+  let currentPitch = "--";
   let jumpRequested = false;
   let dropRequested = false;
   let elapsed = 0;
@@ -162,6 +168,9 @@
     keys.clear();
     jumpRequested = false;
     dropRequested = false;
+    score = 0;
+    retryCount = 0;
+    currentPitch = "--";
     player.x = 62;
     player.y = 426;
     player.vx = 0;
@@ -183,7 +192,8 @@
       state: "dormant",
       proximity: 0,
       activatedAt: 0,
-      lastStrikeAt: -Infinity
+      lastStrikeAt: -Infinity,
+      scoredForChord: false
     }));
     strikeHistory = [];
     for (const gate of acousticGates) {
@@ -195,9 +205,11 @@
     messageTimer = 0;
   }
 
-  function startGame() {
+  function startGame(isRetry) {
+    const retries = retryCount + Number(Boolean(isRetry));
     initializeAudio();
     resetGame();
+    retryCount = retries;
     state = "playing";
     message = "Follow the ledges and ring C5, D5, then E5.";
     messageTimer = 5;
@@ -246,6 +258,7 @@
   }
 
   function respawnPlayer(reason) {
+    retryCount += 1;
     player.x = 62;
     player.y = 426;
     player.vx = 0;
@@ -281,7 +294,7 @@
     }
 
     if (key === "r") {
-      startGame();
+      startGame(state === "playing" || state === "paused");
       return;
     }
     if (state === "tutorial") {
@@ -457,7 +470,12 @@
     const allBellsCollected = bells.every((bell) => bell.collected);
     const atExit = overlaps(player.x, player.y, player.width, player.height, 887, 411, 48, 59);
     const allGatesOpen = acousticGates.every((gate) => gate.opened);
-    if (atExit && allBellsCollected && allGatesOpen) state = "won";
+    if (atExit && allBellsCollected && allGatesOpen) {
+      score += stageCompletePoints;
+      state = "won";
+      message = `Level complete. +${stageCompletePoints} points.`;
+      messageTimer = 3;
+    }
     else if (atExit && messageTimer <= 0) {
       message = !allBellsCollected
         ? "The carillon needs every bell."
@@ -507,20 +525,34 @@
 
   function strikeBell(bell) {
     if (elapsed - bell.lastStrikeAt < 0.3) return;
+    const previousProgress = acousticGates.map((gate) => gate.progress);
     bell.state = "activated";
     bell.activatedAt = elapsed;
     bell.lastStrikeAt = elapsed;
+    currentPitch = bell.note;
     playBellTone(bell);
     strikeHistory.push({ note: bell.note, time: elapsed });
     refreshGateProgress();
+    const progressedChord = acousticGates.some((gate, index) =>
+      gate.progress > previousProgress[index]
+    );
+    const awardedBellPoints = progressedChord && !bell.scoredForChord;
+    if (awardedBellPoints) {
+      score += bellStrikePoints;
+      bell.scoredForChord = true;
+    }
     const openedGate = acousticGates.find((gate) =>
       gate.openingAt === elapsed && gate.progress === gate.sequence.length
     );
     if (openedGate) {
-      message = `The ${openedGate.sequence.join(" - ")} chord opens an acoustic gate.`;
+      score += chordPoints;
+      const points = chordPoints + Number(awardedBellPoints) * bellStrikePoints;
+      message = `Chord opens the gate. +${points} points.`;
       messageTimer = 2.2;
     } else {
-      message = `${bell.note} rings through the quarry.`;
+      message = awardedBellPoints
+        ? `${bell.note} rings. +${bellStrikePoints} points.`
+        : `${bell.note} rings through the quarry.`;
       messageTimer = 1.5;
     }
   }
@@ -1235,17 +1267,60 @@
 
   function drawHud() {
     ctx.fillStyle = "rgba(8, 10, 18, 0.48)";
-    ctx.fillRect(18, 17, 220, 41);
+    ctx.fillRect(18, 17, 350, 145);
     ctx.strokeStyle = "rgba(221, 210, 187, 0.2)";
-    ctx.strokeRect(18.5, 17.5, 219, 40);
+    ctx.strokeRect(18.5, 17.5, 349, 144);
     ctx.fillStyle = "#c8b58c";
     ctx.font = "10px 'DM Mono', monospace";
     ctx.textAlign = "left";
     ctx.fillText("LEVEL 1 · QUIET QUARRY", 30, 34);
-    const count = bells.filter((bell) => bell.collected).length;
-    ctx.fillStyle = "#f0e5ce";
-    ctx.font = "15px 'DM Mono', monospace";
-    ctx.fillText(`${String(count).padStart(2, "0")}  /  ${bells.length}`, 30, 50);
+    ctx.fillStyle = "#eee5d3";
+    ctx.fillText(`SCORE ${String(score).padStart(4, "0")}`, 30, 54);
+    ctx.fillStyle = "#c8b58c";
+    ctx.textAlign = "right";
+    ctx.fillText(`RETRIES ${String(retryCount).padStart(2, "0")}`, 354, 54);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#a9abb8";
+    ctx.font = "9px 'DM Mono', monospace";
+    ctx.fillText("BELLS", 30, 76);
+    for (let index = 0; index < bells.length; index += 1) {
+      const bell = bells[index];
+      const x = 82 + index * 88;
+      ctx.fillStyle = bell.collected ? bell.color : bell.proximity > 0.3 ? "#d9c08f" : "#6f7180";
+      ctx.beginPath();
+      ctx.arc(x + 3, 73, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = bell.collected ? "#eee5d3" : "#a9abb8";
+      const bellStatus = bell.collected ? "RUNG" : bell.proximity > 0.3 ? "NEAR" : "WAIT";
+      ctx.fillText(`${bell.note} ${bellStatus}`, x + 11, 76);
+    }
+
+    const currentBell = bells.find((bell) => bell.note === currentPitch);
+    ctx.fillStyle = "#a9abb8";
+    ctx.fillText("PITCH", 30, 98);
+    ctx.fillStyle = currentBell ? currentBell.color : "#eee5d3";
+    ctx.fillText(currentPitch, 82, 98);
+
+    const gate = acousticGates[0];
+    ctx.fillStyle = "#a9abb8";
+    ctx.fillText("CHORD", 30, 120);
+    ctx.fillStyle = "#d8d1c3";
+    ctx.fillText(gate.sequence.join(" > "), 82, 120);
+    for (let index = 0; index < gate.sequence.length; index += 1) {
+      ctx.fillStyle = index < gate.progress ? gate.color : "rgba(194, 198, 208, 0.2)";
+      ctx.fillRect(229 + index * 29, 112, 21, 9);
+    }
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#eee5d3";
+    ctx.fillText(`${gate.progress}/${gate.sequence.length}`, 349, 120);
+
+    const gateStatus = gate.opened ? "OPEN" : gate.openingAt !== null ? "OPENING" : "LOCKED";
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#a9abb8";
+    ctx.fillText("GATE", 30, 142);
+    ctx.fillStyle = gate.opened ? "#d7e8d1" : gate.openingAt !== null ? "#fff0c8" : gate.color;
+    ctx.fillText(gateStatus, 82, 142);
 
     if (messageTimer > 0) {
       ctx.textAlign = "center";
@@ -1395,7 +1470,7 @@
     } else if (state === "paused") {
       drawOverlay("A held breath", "The night waits where you left it.", "PRESS  ESC  OR  P  TO RESUME");
     } else if (state === "won") {
-      drawOverlay("The night sings", "Every bell is ringing. The way home is open.", "PRESS  ENTER  OR  R  TO PLAY AGAIN");
+      drawOverlay("The night sings", `Level complete · score ${score}`, "PRESS  ENTER  OR  R  TO PLAY AGAIN");
     }
   }
 

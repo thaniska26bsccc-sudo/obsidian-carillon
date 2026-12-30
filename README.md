@@ -8,6 +8,8 @@ Ring the three colored bells in order: **C5, D5, E5**. Their notes open the sing
 
 An interactive six-page field guide appears before the stage and explains movement, jumping, striking bells, note pitches, the ordered chord, and opening the gate. Use the on-screen buttons or keyboard navigation; `Esc` skips the guide.
 
+The HUD shows level, score, each bell's status, the last pitch, chord progress, gate state, and retry count. Correct chord strikes award 100 points each, completing the chord awards 500, and finishing the stage awards 1,000.
+
 ## Run
 
 Open `index.html` in a modern browser.
