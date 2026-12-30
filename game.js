@@ -152,11 +152,13 @@
   const tutorialNextButton = { x: 574, y: 402, width: 190, height: 42 };
   const endScreenButton = { x: 330, y: 402, width: 300, height: 48 };
   const endScreenMenuButton = { x: 330, y: 462, width: 300, height: 40 };
-  const mainMenuStartButton = { x: 330, y: 390, width: 300, height: 42 };
-  const mainMenuTutorialButton = { x: 330, y: 444, width: 300, height: 42 };
+  const mainMenuPlayButton = { x: 330, y: 384, width: 300, height: 40 };
+  const mainMenuInstructionsButton = { x: 330, y: 434, width: 300, height: 40 };
+  const mainMenuExitButton = { x: 330, y: 484, width: 300, height: 40 };
   const pauseResumeButton = { x: 228, y: 402, width: 156, height: 44 };
   const pauseRestartButton = { x: 402, y: 402, width: 156, height: 44 };
   const pauseMenuButton = { x: 576, y: 402, width: 156, height: 44 };
+  const exitReturnButton = { x: 330, y: 402, width: 300, height: 44 };
 
   const player = {
     x: 62,
@@ -263,6 +265,7 @@
   function resetGame() {
     configureLevel();
     clearInputState();
+    elapsed = 0;
     score = 0;
     retryCount = 0;
     currentPitch = "--";
@@ -350,6 +353,12 @@
     currentLevel = 1;
     resetGame();
     state = "title";
+  }
+
+  function exitGame() {
+    clearInputState();
+    state = "exiting";
+    window.close();
   }
 
   function startTutorial() {
@@ -498,6 +507,10 @@
       }
       return;
     }
+    if (state === "exiting") {
+      if (key === "escape" || key === "enter" || key === " ") returnToMainMenu();
+      return;
+    }
     if (key === "m" && !event.repeat && state !== "title") {
       returnToMainMenu();
       return;
@@ -546,6 +559,7 @@
   }
 
   function update(dt) {
+    if (state === "paused" || state === "exiting") return;
     elapsed += dt;
     if (messageTimer > 0) messageTimer -= dt;
     if (state === "playing") {
@@ -1975,11 +1989,13 @@
       ? "ENTER / SPACE CONTINUE · M MAIN MENU"
       : state === "lost"
         ? `ENTER / SPACE RETRY · R RESTART · M MENU`
-        : state === "paused"
-          ? "ESC / P / ENTER RESUME · R RESTART · M MENU"
-          : state === "title"
-            ? "ENTER START · T FIELD GUIDE"
-            : "A / D OR ← / → MOVE    W / ↑ / SPACE JUMP    S / ↓ DROP    ESC PAUSE";
+        : state === "exiting"
+          ? "ENTER / ESC RETURN TO MENU · CLOSE THIS TAB TO LEAVE"
+          : state === "paused"
+            ? "ESC / P / ENTER RESUME · R RESTART · M MENU"
+            : state === "title"
+              ? "ENTER PLAY · T INSTRUCTIONS"
+              : "A / D OR ← / → MOVE    W / ↑ / SPACE JUMP    S / ↓ DROP    ESC PAUSE";
     ctx.fillText(controls, WIDTH / 2, 369);
   }
 
@@ -2127,9 +2143,21 @@
     if (state === "tutorial") {
       drawTutorial();
     } else if (state === "title") {
-      drawOverlay("Obsidian Carillon", "A harmonic journey through a volcanic glass quarry.", "CHOOSE A START OPTION");
-      drawMenuButton(mainMenuStartButton, "START LEVEL 1", true);
-      drawMenuButton(mainMenuTutorialButton, "HOW TO PLAY", false);
+      drawOverlay(
+        "Obsidian Carillon",
+        "A horror-adventure beneath the volcanic glass.",
+        "THE BELLS REMEMBER WHO ANSWERS"
+      );
+      drawMenuButton(mainMenuPlayButton, "PLAY", true);
+      drawMenuButton(mainMenuInstructionsButton, "INSTRUCTIONS", false);
+      drawMenuButton(mainMenuExitButton, "EXIT", false, true);
+    } else if (state === "exiting") {
+      drawOverlay(
+        "The quarry falls quiet",
+        "Close this browser tab to leave the game.",
+        "THE BELLS WILL WAIT IN THE DARK"
+      );
+      drawMenuButton(exitReturnButton, "RETURN TO MENU", false);
     } else if (state === "paused") {
       drawOverlay("A held breath", "The night waits where you left it.", "RESUME, RESTART THIS LEVEL, OR RETURN TO MENU");
       drawMenuButton(pauseResumeButton, "RESUME", true);
@@ -2167,14 +2195,14 @@
     drawMenuButton(endScreenButton, label, true);
   }
 
-  function drawMenuButton(button, label, primary) {
-    ctx.fillStyle = primary
-      ? "rgba(189, 154, 101, 0.24)"
-      : "rgba(206, 211, 221, 0.08)";
+  function drawMenuButton(button, label, primary, danger = false) {
+    ctx.fillStyle = danger
+      ? "rgba(116, 35, 48, 0.22)"
+      : primary ? "rgba(189, 154, 101, 0.24)" : "rgba(206, 211, 221, 0.08)";
     ctx.fillRect(button.x, button.y, button.width, button.height);
-    ctx.strokeStyle = primary
-      ? "rgba(219, 186, 128, 0.8)"
-      : "rgba(206, 211, 221, 0.32)";
+    ctx.strokeStyle = danger
+      ? "rgba(206, 91, 105, 0.66)"
+      : primary ? "rgba(219, 186, 128, 0.8)" : "rgba(206, 211, 221, 0.32)";
     ctx.strokeRect(button.x + 0.5, button.y + 0.5, button.width - 1, button.height - 1);
     ctx.textAlign = "center";
     ctx.fillStyle = "#eee5d3";
@@ -2206,8 +2234,11 @@
       if (containsPoint(endScreenButton, x, y)) startGame(true);
       else if (containsPoint(endScreenMenuButton, x, y)) returnToMainMenu();
     } else if (state === "title") {
-      if (containsPoint(mainMenuStartButton, x, y)) startNewGame();
-      else if (containsPoint(mainMenuTutorialButton, x, y)) startTutorial();
+      if (containsPoint(mainMenuPlayButton, x, y)) startNewGame();
+      else if (containsPoint(mainMenuInstructionsButton, x, y)) startTutorial();
+      else if (containsPoint(mainMenuExitButton, x, y)) exitGame();
+    } else if (state === "exiting") {
+      if (containsPoint(exitReturnButton, x, y)) returnToMainMenu();
     } else if (state === "paused") {
       if (containsPoint(pauseResumeButton, x, y)) state = "playing";
       else if (containsPoint(pauseRestartButton, x, y)) startGame(true);

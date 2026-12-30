@@ -12,7 +12,9 @@ The HUD shows the level, score, player position, each bell's status, the last pi
 
 Complete each chord sequence and reach the doorway to win the stage. In Level 1, an expired chord attempt ends the stage and offers a retry; Level 2 timing misses reset only the current chord so you can try again. Press `Enter` or click the end-screen button to continue or retry; after Level 1, **Continue to Level 2** starts the Echoing Rift. Victory and retry screens also have a **Main Menu** button.
 
-The title screen offers **Start Level 1** and **How to Play**. `Enter` starts the game and `T` opens the field guide. The pause screen offers resume, restart level, or return to the main menu. `M` returns to the main menu from gameplay, pause, or an end screen.
+The horror-adventure title screen offers **Play**, **Instructions**, and **Exit**. `Enter` starts the game and `T` opens the field guide. The pause screen offers resume, restart level, or return to the main menu. `M` returns to the main menu from gameplay, pause, or an end screen. Exit closes the tab when the browser permits it; otherwise, the game displays a message explaining how to leave.
+
+Restarting the current level (with `R` or **Restart Level** in the pause menu) resets the player, bells, chord history and progress, gates, spotlight phase, and fragile platform conditions.
 
 ## Run
 
@@ -26,10 +28,11 @@ Open `index.html` in a modern browser.
 - Drop through glass ledges: `S` or down arrow
 - Re-strike a nearby collected bell: `E`
 - Pause / resume: `Esc` or `P`; press `Enter` / `Space` or click **Resume** while paused
-- Restart: `R`
+- Restart current level: `R` or **Restart Level** while paused
 - Main menu: `M`
-- Start Level 1: `Enter` or click **Start Level 1** on the title screen
-- Field guide: `T` or click **How to Play** on the title screen
+- Play: `Enter` or click **Play** on the title screen
+- Instructions: `T` or click **Instructions** on the title screen
+- Exit: click **Exit**; close the browser tab if it cannot be closed automatically
 - Tutorial pages: left / right arrows; `Enter` or `Space` advances; `Esc` skips
 
 Open every gate, collect all stage bells, and reach the glowing doorway.
